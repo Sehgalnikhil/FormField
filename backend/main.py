@@ -3,13 +3,18 @@ import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from database import get_connection, init_db
+
+UPLOADS_DIR = Path(__file__).parent / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @asynccontextmanager
@@ -54,6 +59,7 @@ class QuestionItem(BaseModel):
     description: str = ""
     required: bool = True
     options: List[str] = Field(default_factory=list)
+    columns: List[str] = Field(default_factory=list)
     multipleSelection: bool = False
     randomize: bool = False
     otherOption: bool = False
@@ -61,7 +67,27 @@ class QuestionItem(BaseModel):
     verticalAlignment: bool = True
     mediaUrl: str = ""
     variant: str = ""
+    placeholder: str = ""
+    customPlaceholder: bool = False
+    maxLengthEnabled: bool = False
+    maxLength: Optional[int] = None
+    contactProperty: str = ""
+    countryCode: str = "+1"
+    autofill: bool = False
+    scaleMin: Optional[int] = None
+    scaleMax: Optional[int] = None
+    leftLabel: str = ""
+    rightLabel: str = ""
+    groupId: str = ""
+    groupTitle: str = ""
+    children: List["QuestionItem"] = Field(default_factory=list)
     logicRules: List[Dict[str, str]] = Field(default_factory=list)
+    alwaysGoTo: str = ""
+    hideRules: List[Dict[str, str]] = Field(default_factory=list)
+    calculations: List[Dict[str, str]] = Field(default_factory=list)
+
+
+QuestionItem.model_rebuild()
 
 
 class WelcomeScreen(BaseModel):
@@ -70,6 +96,8 @@ class WelcomeScreen(BaseModel):
     description: str = "Takes about 1 minute to complete."
     buttonText: str = "Start"
     imageUrl: str = ""
+    showTimeToComplete: bool = True
+    showSubmissions: bool = False
 
 
 class EndingScreen(BaseModel):
@@ -89,6 +117,11 @@ class FormTheme(BaseModel):
     backgroundImage: str = ""
     welcomeScreen: Optional[WelcomeScreen] = None
     endingScreen: Optional[EndingScreen] = None
+    multipleEndings: List[EndingScreen] = Field(default_factory=list)
+    maxResponses: Optional[int] = None
+    closeDate: str = ""
+    closedMessage: str = ""
+    bgOverlay: str = "none"
 
 
 class FormCreate(BaseModel):
@@ -114,6 +147,7 @@ class PromptGenerateRequest(BaseModel):
 
 class ResponseSubmit(BaseModel):
     answers: Dict[str, Any]
+    sessionId: str = ""
 
 
 class ContactCreate(BaseModel):
@@ -433,6 +467,41 @@ def delete_form(form_id: str):
         conn.close()
 
 
+class FormEventRequest(BaseModel):
+    sessionId: str
+    eventType: Literal["view", "step", "partial", "complete"]
+    questionId: str = ""
+    durationMs: int = 0
+
+
+def check_form_open(conn: Any, row: Any) -> None:
+    theme = json.loads(row["theme"]) if row["theme"] else {}
+    closed_msg = (theme.get("closedMessage") or "").strip()
+    close_date = (theme.get("closeDate") or "").strip()
+    if close_date:
+        try:
+            cutoff = datetime.fromisoformat(close_date.replace("Z", "+00:00"))
+            if cutoff.tzinfo is None:
+                cutoff = cutoff.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) > cutoff:
+                raise HTTPException(
+                    status_code=410,
+                    detail=closed_msg or "This form has closed and is no longer accepting responses.",
+                )
+        except ValueError:
+            pass
+    max_resp = theme.get("maxResponses")
+    if isinstance(max_resp, int) and max_resp > 0:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM responses WHERE form_id = ?", (row["id"],)
+        ).fetchone()[0]
+        if cnt >= max_resp:
+            raise HTTPException(
+                status_code=410,
+                detail=closed_msg or "This form has reached its maximum response limit.",
+            )
+
+
 @app.get("/api/public/forms/{slug}")
 def get_public_form(slug: str):
     conn = get_connection()
@@ -442,9 +511,145 @@ def get_public_form(slug: str):
             raise HTTPException(status_code=404, detail="Form not found")
         if row["status"] != "published":
             raise HTTPException(status_code=404, detail="Form is not published")
-        return row_to_form(row, 0)
+        check_form_open(conn, row)
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM responses WHERE form_id = ?", (row["id"],)
+        ).fetchone()[0]
+        return row_to_form(row, cnt)
     finally:
         conn.close()
+
+
+@app.post("/api/public/forms/{slug}/upload")
+async def upload_public_file(slug: str, file: UploadFile = File(...)):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM forms WHERE slug = ?", (slug,)).fetchone()
+        if not row or row["status"] != "published":
+            raise HTTPException(status_code=404, detail="Form not found")
+        check_form_open(conn, row)
+        form_id = row["id"]
+    finally:
+        conn.close()
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File exceeds 10 MB limit")
+
+    orig_name = Path(file.filename or "upload.bin").name
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "upload.bin"
+    stored_name = f"{uuid.uuid4().hex[:8]}_{safe_name}"
+    target_dir = UPLOADS_DIR / form_id
+    target_dir.mkdir(parents=True, exist_ok=True)
+    (target_dir / stored_name).write_bytes(content)
+
+    size_kb = max(1, round(len(content) / 1024))
+    return {
+        "fileName": orig_name,
+        "sizeKb": size_kb,
+        "url": f"/api/uploads/{form_id}/{stored_name}",
+    }
+
+
+@app.get("/api/uploads/{form_id}/{filename}")
+def download_uploaded_file(form_id: str, filename: str):
+    safe_form = re.sub(r"[^a-zA-Z0-9_-]", "", form_id)
+    safe_file = Path(filename).name
+    target = UPLOADS_DIR / safe_form / safe_file
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(target, filename=safe_file)
+
+
+MEDIA_DIR = UPLOADS_DIR / "media"
+MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@app.post("/api/media/upload")
+async def upload_media_file(file: UploadFile = File(...)):
+    content = await file.read()
+    if len(content) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image exceeds 4 MB limit")
+    orig_name = Path(file.filename or "image.png").name
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "image.png"
+    stored_name = f"{uuid.uuid4().hex[:8]}_{safe_name}"
+    (MEDIA_DIR / stored_name).write_bytes(content)
+    return {
+        "fileName": orig_name,
+        "url": f"/api/media/{stored_name}",
+        "sizeKb": max(1, round(len(content) / 1024)),
+    }
+
+
+@app.get("/api/media")
+def list_media_files():
+    items = []
+    if MEDIA_DIR.exists():
+        for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+            if p.is_file():
+                items.append(
+                    {
+                        "fileName": p.name.split("_", 1)[-1] if "_" in p.name else p.name,
+                        "url": f"/api/media/{p.name}",
+                        "sizeKb": max(1, round(p.stat().st_size / 1024)),
+                    }
+                )
+    return items
+
+
+@app.get("/api/media/{filename}")
+def serve_media_file(filename: str):
+    safe_file = Path(filename).name
+    target = MEDIA_DIR / safe_file
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Media file not found")
+    return FileResponse(target)
+
+
+@app.post("/api/public/forms/{slug}/events", status_code=201)
+def record_form_event(slug: str, payload: FormEventRequest):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT id, status FROM forms WHERE slug = ?", (slug,)).fetchone()
+        if not row or row["status"] != "published":
+            raise HTTPException(status_code=404, detail="Form not found")
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT INTO form_events (id, form_id, session_id, event_type, question_id, duration_ms, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"evt-{uuid.uuid4().hex[:8]}",
+                row["id"],
+                payload.sessionId,
+                payload.eventType,
+                payload.questionId,
+                max(0, payload.durationMs),
+                now,
+            ),
+        )
+        conn.commit()
+        return {"recorded": True}
+    finally:
+        conn.close()
+
+
+def is_question_hidden(q: Dict[str, Any], answers: Dict[str, Any]) -> bool:
+    for rule in q.get("hideRules") or []:
+        src_id = rule.get("sourceQuestionId", "")
+        op = rule.get("operator", "is")
+        expected = str(rule.get("value", "") or "").strip().lower()
+        actual = str(answers.get(src_id, "") or "").strip().lower()
+        if op == "is" and actual == expected:
+            return True
+        if op == "is_not" and actual != expected:
+            return True
+        if op == "contains" and expected and expected in actual:
+            return True
+        if op == "not_contains" and expected and expected not in actual:
+            return True
+    return False
 
 
 def get_reachable_question_ids(questions: List[Dict[str, Any]], answers: Dict[str, Any]) -> set:
@@ -457,23 +662,61 @@ def get_reachable_question_ids(questions: List[Dict[str, Any]], answers: Dict[st
     while 0 <= idx < len(questions) and idx not in visited:
         visited.add(idx)
         q = questions[idx]
+        if is_question_hidden(q, answers):
+            idx += 1
+            continue
         qid = q.get("id")
         if qid:
             reachable.add(qid)
         val = str(answers.get(qid, "") or "").strip()
-        jumped = False
+        jump_target = ""
         for rule in q.get("logicRules") or []:
             if rule.get("answer") and rule.get("answer") == val:
-                target = rule.get("jumpToQuestionId")
-                if target == "__END__":
-                    return reachable
-                if target in id_to_idx:
-                    idx = id_to_idx[target]
-                    jumped = True
-                    break
-        if not jumped:
-            idx += 1
+                jump_target = rule.get("jumpToQuestionId", "")
+                break
+        if not jump_target:
+            jump_target = q.get("alwaysGoTo") or ""
+        if jump_target == "__END__":
+            return reachable
+        if jump_target and jump_target in id_to_idx:
+            idx = id_to_idx[jump_target]
+            continue
+        idx += 1
     return reachable
+
+
+@app.post("/api/public/forms/{slug}/partial", status_code=201)
+def save_partial_response(slug: str, payload: ResponseSubmit):
+    conn = get_connection()
+    try:
+        form = conn.execute("SELECT id, status FROM forms WHERE slug = ?", (slug,)).fetchone()
+        if not form or form["status"] != "published":
+            raise HTTPException(status_code=404, detail="Form not found")
+        now = datetime.now(timezone.utc).isoformat()
+        sid = payload.sessionId or f"sess-{uuid.uuid4().hex[:8]}"
+        existing = conn.execute(
+            "SELECT id FROM responses WHERE form_id = ? AND session_id = ? AND is_partial = 1",
+            (form["id"], sid),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE responses SET answers = ?, submitted_at = ? WHERE id = ?",
+                (json.dumps(payload.answers or {}), now, existing["id"]),
+            )
+            rid = existing["id"]
+        else:
+            rid = f"part-{uuid.uuid4().hex[:8]}"
+            conn.execute(
+                """
+                INSERT INTO responses (id, form_id, answers, submitted_at, is_partial, session_id)
+                VALUES (?, ?, ?, ?, 1, ?)
+                """,
+                (rid, form["id"], json.dumps(payload.answers or {}), now, sid),
+            )
+        conn.commit()
+        return {"id": rid, "saved": True}
+    finally:
+        conn.close()
 
 
 @app.post("/api/public/forms/{slug}/responses", status_code=201)
@@ -485,26 +728,45 @@ def submit_response(slug: str, payload: ResponseSubmit):
             raise HTTPException(status_code=404, detail="Form not found")
         if form["status"] != "published":
             raise HTTPException(status_code=404, detail="Form is not published")
+        check_form_open(conn, form)
 
         questions = json.loads(form["questions"])
         answers = payload.answers or {}
         reachable_ids = get_reachable_question_ids(questions, answers)
-        for q in questions:
-            qid = q.get("id")
-            if qid not in reachable_ids:
-                continue
-            val = str(answers.get(qid, "") or "").strip()
-            if q.get("required") and not val:
+        def validate_single_question(item: Dict[str, Any]) -> None:
+            iid = item.get("id", "")
+            val = str(answers.get(iid, "") or "").strip()
+            if item.get("required") and not val:
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Question '{q.get('title', qid)}' is required.",
+                    detail=f"Question '{item.get('title', iid)}' is required.",
                 )
             if val:
-                qtype = q.get("type")
+                qtype = item.get("type")
+                qvar = item.get("variant", "")
+                if item.get("maxLengthEnabled") and item.get("maxLength"):
+                    max_len = int(item["maxLength"])
+                    if len(val) > max_len:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"'{item.get('title', iid)}' exceeds maximum length of {max_len} characters.",
+                        )
                 if qtype == "email" and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", val):
                     raise HTTPException(
                         status_code=422,
-                        detail=f"Invalid email address for '{q.get('title', qid)}'.",
+                        detail=f"Invalid email address for '{item.get('title', iid)}'.",
+                    )
+                if qvar == "phone":
+                    digits = re.sub(r"\D", "", val)
+                    if len(digits) < 7 or len(digits) > 15:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Invalid phone number for '{item.get('title', iid)}'.",
+                        )
+                if qvar == "website" and not re.match(r"^https?://[^\s]+\.[^\s]+", val, re.IGNORECASE):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"Invalid website URL for '{item.get('title', iid)}'.",
                     )
                 if qtype in ("number", "rating"):
                     try:
@@ -512,17 +774,110 @@ def submit_response(slug: str, payload: ResponseSubmit):
                     except ValueError:
                         raise HTTPException(
                             status_code=422,
-                            detail=f"Numeric value required for '{q.get('title', qid)}'.",
+                            detail=f"Numeric value required for '{item.get('title', iid)}'.",
                         )
+
+        for q in questions:
+            qid = q.get("id")
+            if qid not in reachable_ids:
+                continue
+            children = q.get("children") or []
+            if children:
+                for child in children:
+                    validate_single_question(child)
+            else:
+                validate_single_question(q)
+
+        # Calculate quiz/lead score if any calculation rules exist
+        has_calcs = any((q.get("calculations") or []) for q in questions)
+        score = 0.0
+        if has_calcs:
+            for q in questions:
+                q_ans = str(answers.get(q.get("id", ""), "") or "").strip()
+                for calc in q.get("calculations") or []:
+                    if calc.get("answer") == q_ans:
+                        try:
+                            amt = float(calc.get("amount") or 0)
+                            if calc.get("operation") == "subtract":
+                                score -= amt
+                            else:
+                                score += amt
+                        except ValueError:
+                            pass
+            answers["__score"] = str(int(score) if score.is_integer() else round(score, 2))
 
         resp_id = f"resp-{uuid.uuid4().hex[:8]}"
         now = datetime.now(timezone.utc).isoformat()
+        if payload.sessionId:
+            conn.execute(
+                "DELETE FROM responses WHERE form_id = ? AND session_id = ? AND is_partial = 1",
+                (form["id"], payload.sessionId),
+            )
         conn.execute(
-            "INSERT INTO responses (id, form_id, answers, submitted_at) VALUES (?, ?, ?, ?)",
-            (resp_id, form["id"], json.dumps(answers), now),
+            "INSERT INTO responses (id, form_id, answers, submitted_at, is_partial, session_id) VALUES (?, ?, ?, ?, 0, ?)",
+            (resp_id, form["id"], json.dumps(answers), now, payload.sessionId or ""),
         )
+
+        # Auto-sync respondent to contacts if an email field/property was submitted
+        flat_items: List[Dict[str, Any]] = []
+        for q in questions:
+            if q.get("children"):
+                flat_items.extend(q["children"])
+            else:
+                flat_items.append(q)
+
+        email_val = ""
+        first_name = ""
+        last_name = ""
+        full_name = ""
+        for item in flat_items:
+            iid = item.get("id", "")
+            val = str(answers.get(iid, "") or "").strip()
+            if not val:
+                continue
+            prop = item.get("contactProperty", "")
+            if (prop == "email" or item.get("type") == "email") and not email_val:
+                email_val = val
+            elif prop == "first_name" and not first_name:
+                first_name = val
+            elif prop == "last_name" and not last_name:
+                last_name = val
+            elif item.get("variant") == "contact_info" and not full_name:
+                full_name = val
+
+        if email_val and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_val):
+            derived_name = (
+                f"{first_name} {last_name}".strip()
+                or full_name
+                or email_val.split("@")[0]
+            )
+            existing_contact = conn.execute(
+                "SELECT id FROM contacts WHERE LOWER(email) = LOWER(?)",
+                (email_val,),
+            ).fetchone()
+            if not existing_contact:
+                conn.execute(
+                    """
+                    INSERT INTO contacts (id, name, email, source, list_name, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f"contact-{uuid.uuid4().hex[:8]}",
+                        derived_name,
+                        email_val,
+                        "form",
+                        form["title"] or "All contacts",
+                        now,
+                    ),
+                )
+
         conn.commit()
-        return {"id": resp_id, "formId": form["id"], "submittedAt": now}
+        return {
+            "id": resp_id,
+            "formId": form["id"],
+            "submittedAt": now,
+            "score": answers.get("__score"),
+        }
     finally:
         conn.close()
 
@@ -616,12 +971,85 @@ def get_form_responses(form_id: str):
                 "formId": r["form_id"],
                 "answers": json.loads(r["answers"]),
                 "submittedAt": r["submitted_at"],
+                "isPartial": bool(r["is_partial"]),
             }
             for r in rows
         ]
+        completed_responses = [r for r in responses if not r["isPartial"]]
+
+        # Compute drop-off & completion analytics from form_events
+        event_rows = conn.execute(
+            "SELECT session_id, event_type, question_id, duration_ms FROM form_events WHERE form_id = ?",
+            (form_id,),
+        ).fetchall()
+        view_sessions = {e["session_id"] for e in event_rows if e["event_type"] == "view"}
+        complete_events = [e for e in event_rows if e["event_type"] == "complete"]
+        partial_count = sum(1 for r in responses if r["isPartial"]) or sum(
+            1 for e in event_rows if e["event_type"] == "partial"
+        )
+        durations = [e["duration_ms"] for e in complete_events if e["duration_ms"] > 0]
+        avg_duration_sec = round(sum(durations) / len(durations) / 1000, 1) if durations else 0.0
+        total_views = max(len(view_sessions), len(completed_responses))
+        completion_rate = (
+            round((len(completed_responses) / total_views) * 100)
+            if total_views > 0
+            else 0
+        )
+        step_views: Dict[str, set] = {}
+        for e in event_rows:
+            if e["event_type"] == "step" and e["question_id"]:
+                step_views.setdefault(e["question_id"], set()).add(e["session_id"])
+
         return {
-            "form": row_to_form(form_row, len(responses)),
+            "form": row_to_form(form_row, len(completed_responses)),
             "responses": responses,
+            "analytics": {
+                "totalViews": total_views,
+                "completedCount": len(completed_responses),
+                "completionRate": completion_rate,
+                "avgDurationSec": avg_duration_sec,
+                "partialCount": partial_count,
+                "viewsByQuestion": {k: len(v) for k, v in step_views.items()},
+            },
         }
     finally:
         conn.close()
+
+
+@app.get("/api/forms/{form_id}/responses.csv")
+def export_responses_csv(form_id: str):
+    import csv
+    import io
+
+    data = get_form_responses(form_id)
+    form_obj = data["form"]
+    flat_qs: List[Dict[str, Any]] = []
+    for q in form_obj["questions"]:
+        if q.get("children"):
+            flat_qs.extend(q["children"])
+        else:
+            flat_qs.append(q)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        ["responseId", "status", "submittedAt", "score", *[q.get("title") or q["id"] for q in flat_qs]]
+    )
+    for r in data["responses"]:
+        ans = r["answers"]
+        writer.writerow(
+            [
+                r["id"],
+                "partial" if r.get("isPartial") else "completed",
+                r["submittedAt"],
+                ans.get("__score", ""),
+                *[ans.get(q["id"], "") for q in flat_qs],
+            ]
+        )
+
+    slug = form_obj.get("slug") or form_id
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{slug}-responses.csv"'},
+    )

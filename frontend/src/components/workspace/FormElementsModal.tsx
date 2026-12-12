@@ -49,8 +49,22 @@ import {
   Loader2,
 } from "lucide-react";
 import { QuestionItem, QuestionType } from "@/lib/api";
+import { createDefaultQuestion } from "@/components/builder/questionTypes";
 
 export type FormElementsTab = "elements" | "import" | "ai";
+
+export interface SubQuestionSpec {
+  type: QuestionType;
+  variant?: string;
+  title: string;
+  description?: string;
+  placeholder?: string;
+  contactProperty?: string;
+  countryCode?: string;
+  options?: string[];
+  required?: boolean;
+  multipleSelection?: boolean;
+}
 
 export interface SelectedElementPayload {
   type?: QuestionType;
@@ -61,7 +75,59 @@ export interface SelectedElementPayload {
   defaultOptions?: string[];
   required?: boolean;
   multipleSelection?: boolean;
+  subQuestions?: SubQuestionSpec[];
   special?: "welcome" | "ending";
+}
+
+/**
+ * Expand a selected element payload into a QuestionItem.
+ * Compound elements (Contact Info, Address, Question Group, etc.) produce
+ * a parent QuestionItem containing nested `children` QuestionItems.
+ */
+export function buildQuestionsFromElement(
+  payload: SelectedElementPayload
+): QuestionItem[] {
+  if (payload.subQuestions && payload.subQuestions.length > 0) {
+    const parent = createDefaultQuestion(payload.type || "short_text");
+    parent.title = payload.defaultTitle || payload.label;
+    parent.description = payload.defaultDescription || "";
+    if (payload.variant) parent.variant = payload.variant;
+    parent.children = payload.subQuestions.map((sub) => {
+      const child = createDefaultQuestion(sub.type);
+      child.title = sub.title;
+      if (sub.description !== undefined) child.description = sub.description;
+      if (sub.variant) child.variant = sub.variant;
+      if (sub.placeholder !== undefined) {
+        child.placeholder = sub.placeholder;
+        child.customPlaceholder = Boolean(sub.placeholder);
+      }
+      if (sub.contactProperty) child.contactProperty = sub.contactProperty;
+      if (sub.countryCode) child.countryCode = sub.countryCode;
+      if (sub.options) child.options = sub.options;
+      if (typeof sub.required === "boolean") child.required = sub.required;
+      if (sub.multipleSelection) child.multipleSelection = true;
+      return child;
+    });
+    return [parent];
+  }
+
+  const q = createDefaultQuestion(payload.type || "multiple_choice");
+  if (payload.variant) q.variant = payload.variant;
+  if (payload.defaultTitle) q.title = payload.defaultTitle;
+  if (payload.defaultDescription) q.description = payload.defaultDescription;
+  if (payload.defaultOptions) q.options = payload.defaultOptions;
+  if (typeof payload.required === "boolean") q.required = payload.required;
+  if (payload.multipleSelection) q.multipleSelection = true;
+  if (payload.variant === "matrix") {
+    q.columns = ["Poor", "Good", "Great"];
+  }
+  if (payload.variant === "opinion_scale") {
+    q.scaleMin = 1;
+    q.scaleMax = 7;
+    q.leftLabel = "Strongly disagree";
+    q.rightLabel = "Strongly agree";
+  }
+  return [q];
 }
 
 interface ElementOption {
@@ -81,6 +147,7 @@ interface ElementOption {
   defaultOptions?: string[];
   required?: boolean;
   multipleSelection?: boolean;
+  subQuestions?: SubQuestionSpec[];
   special?: "welcome" | "ending";
   Icon: React.ComponentType<{ className?: string }>;
 }
@@ -100,10 +167,47 @@ const ELEMENT_CATEGORIES: {
 
 export const FORM_ELEMENTS_REGISTRY: ElementOption[] = [
   // Contact information
-  { id: "contact-info", label: "Contact Info", category: "Contact information", type: "short_text", variant: "contact_info", defaultTitle: "What is your full name?", Icon: User },
+  {
+    id: "contact-info",
+    label: "Contact Info",
+    category: "Contact information",
+    type: "short_text",
+    variant: "contact_info",
+    defaultTitle: "Contact Info",
+    subQuestions: [
+      { type: "short_text", title: "First name", placeholder: "Jane", contactProperty: "first_name", required: true },
+      { type: "short_text", title: "Last name", placeholder: "Smith", contactProperty: "last_name", required: true },
+      { type: "short_text", variant: "phone", title: "Phone number", placeholder: "(201) 555-0123", countryCode: "+1", contactProperty: "phone", required: false },
+      { type: "email", title: "Email", placeholder: "name@example.com", contactProperty: "email", required: true },
+      { type: "short_text", title: "Company", placeholder: "Company name", contactProperty: "company", required: false },
+    ],
+    Icon: User,
+  },
   { id: "email", label: "Email", category: "Contact information", type: "email", defaultTitle: "What is your email address?", Icon: Mail },
   { id: "phone", label: "Phone Number", category: "Contact information", type: "short_text", variant: "phone", defaultTitle: "What is your phone number?", Icon: Phone },
-  { id: "address", label: "Address", category: "Contact information", type: "long_text", variant: "address", defaultTitle: "What is your street address?", Icon: MapPin },
+  {
+    id: "address",
+    label: "Address",
+    category: "Contact information",
+    type: "short_text",
+    variant: "address",
+    defaultTitle: "Address",
+    subQuestions: [
+      { type: "short_text", variant: "address", title: "Address", placeholder: "65 Market Street", required: true },
+      { type: "short_text", title: "Address line 2", placeholder: "Apartment, suite, etc.", required: false },
+      { type: "short_text", title: "City / Town", placeholder: "San Francisco", required: true },
+      { type: "short_text", title: "State / Region / Province", placeholder: "California", required: false },
+      { type: "short_text", title: "Zip / Post code", placeholder: "94105", required: true },
+      {
+        type: "multiple_choice",
+        variant: "dropdown",
+        title: "Country",
+        options: ["United States", "United Kingdom", "Canada", "India", "Australia", "Other"],
+        required: true,
+      },
+    ],
+    Icon: MapPin,
+  },
   { id: "website", label: "Website", category: "Contact information", type: "short_text", variant: "website", defaultTitle: "What is your website URL?", Icon: Globe },
 
   // Choice
@@ -124,23 +228,118 @@ export const FORM_ELEMENTS_REGISTRY: ElementOption[] = [
   // Text and video
   { id: "long-text", label: "Long Text", category: "Text and video", type: "long_text", Icon: AlignLeft },
   { id: "short-text", label: "Short Text", category: "Text and video", type: "short_text", Icon: Type },
-  { id: "video-audio", label: "Video and Audio", category: "Text and video", type: "long_text", variant: "video_audio", defaultTitle: "Share a quick audio/video note or transcript", defaultDescription: "Paste a recording link or type your spoken response below.", Icon: Video },
-  { id: "clarify-ai", label: "Clarify with AI", category: "Text and video", type: "long_text", variant: "clarify_ai", defaultTitle: "Tell us a little more about your answer", defaultDescription: "Follow-up prompt (template demo)", Icon: MessageCircleQuestion },
+  {
+    id: "video-audio",
+    label: "Video and Audio",
+    category: "Text and video",
+    type: "long_text",
+    variant: "video_audio",
+    subQuestions: [
+      {
+        type: "long_text",
+        variant: "video_audio",
+        title: "Share a quick audio/video note or transcript",
+        description: "Paste a recording link or type your spoken response below.",
+        required: true,
+      },
+      {
+        type: "short_text",
+        title: "Key takeaway in one sentence",
+        required: false,
+      },
+    ],
+    Icon: Video,
+  },
+  {
+    id: "clarify-ai",
+    label: "Clarify with AI",
+    category: "Text and video",
+    type: "long_text",
+    variant: "clarify_ai",
+    subQuestions: [
+      {
+        type: "long_text",
+        title: "What is your main feedback?",
+        required: true,
+      },
+      {
+        type: "long_text",
+        variant: "clarify_ai",
+        title: "Tell us a little more about your answer",
+        description: "Follow-up prompt (template demo)",
+        required: false,
+      },
+    ],
+    Icon: MessageCircleQuestion,
+  },
   { id: "faq-ai", label: "FAQ with AI", category: "Text and video", type: "short_text", variant: "faq_ai", required: false, defaultTitle: "Have a question before continuing?", defaultDescription: "Ask a question or leave blank to continue.", Icon: HelpCircle },
 
   // Other
   { id: "number", label: "Number", category: "Other", type: "number", Icon: Hash },
   { id: "date", label: "Date", category: "Other", type: "date", Icon: Calendar },
   { id: "signature", label: "Signature", category: "Other", type: "short_text", variant: "signature", defaultTitle: "Please sign below", defaultDescription: "Draw your signature or type your full name.", Icon: PenTool },
-  { id: "payment", label: "Payment", category: "Other", type: "multiple_choice", variant: "payment", defaultTitle: "Select a demo package to continue", defaultDescription: "Demo checkout step (no real charge is processed).", defaultOptions: ["Starter Pass — $0 (Demo)", "Studio Pass — $29 (Demo)"], Icon: CreditCard },
+  {
+    id: "payment",
+    label: "Payment",
+    category: "Other",
+    type: "multiple_choice",
+    variant: "payment",
+    subQuestions: [
+      { type: "short_text", title: "Full name on order", required: true },
+      { type: "email", title: "Email for receipt", required: true },
+      {
+        type: "multiple_choice",
+        variant: "payment",
+        title: "Select a demo package to continue",
+        description: "Demo checkout step (no real charge is processed).",
+        options: ["Starter Pass — $0 (Demo)", "Studio Pass — $29 (Demo)"],
+        required: true,
+      },
+    ],
+    Icon: CreditCard,
+  },
   { id: "file-upload", label: "File Upload", category: "Other", type: "short_text", variant: "file_upload", defaultTitle: "Upload a supporting file", defaultDescription: "Choose a file from your device (filename saved with response).", Icon: Upload },
-  { id: "scheduler", label: "Scheduler", category: "Other", type: "short_text", variant: "scheduler", defaultTitle: "Pick a date and time slot", defaultOptions: ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM"], Icon: Clock },
+  {
+    id: "scheduler",
+    label: "Scheduler",
+    category: "Other",
+    type: "short_text",
+    variant: "scheduler",
+    subQuestions: [
+      {
+        type: "short_text",
+        variant: "scheduler",
+        title: "Pick a date and time slot",
+        options: ["9:00 AM", "11:30 AM", "2:00 PM", "4:30 PM"],
+        required: true,
+      },
+      {
+        type: "email",
+        title: "Your email for the calendar invite",
+        required: true,
+      },
+    ],
+    Icon: Clock,
+  },
 
   // Structural elements
   { id: "welcome", label: "Welcome Screen", category: "Structural elements", special: "welcome", Icon: Lightbulb },
   { id: "partial-submit", label: "Partial Submit Point", category: "Structural elements", type: "short_text", variant: "statement", required: false, defaultTitle: "Section complete — your progress is saved", defaultDescription: "Click Continue to proceed to the next part.", Icon: Flag },
   { id: "statement", label: "Statement", category: "Structural elements", type: "short_text", variant: "statement", required: false, defaultTitle: "A quick note before the next section", defaultDescription: "Share any context or instructions here.", Icon: MessageSquare },
-  { id: "question-group", label: "Question Group", category: "Structural elements", type: "short_text", variant: "statement", required: false, defaultTitle: "Part 2: Additional details", defaultDescription: "Group heading for the following questions.", Icon: Layers },
+  {
+    id: "question-group",
+    label: "Question Group",
+    category: "Structural elements",
+    type: "short_text",
+    variant: "question_group",
+    defaultTitle: "Question Group",
+    subQuestions: [
+      { type: "short_text", title: "Question 1", placeholder: "Type your answer...", required: true },
+      { type: "multiple_choice", title: "Question 2", options: ["Option A", "Option B", "Option C"], required: true },
+      { type: "long_text", title: "Question 3", placeholder: "Additional details...", required: false },
+    ],
+    Icon: Layers,
+  },
   { id: "ending", label: "End Screen", category: "Structural elements", special: "ending", Icon: Flag },
   { id: "redirect", label: "Redirect to URL", category: "Structural elements", type: "short_text", variant: "redirect", required: false, defaultTitle: "Continue to destination link", defaultDescription: "https://example.com", Icon: CornerUpRight },
 ];
@@ -403,10 +602,20 @@ function FormElementsModalInner({
                 <div className="space-y-1">
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() =>
-                      setNotice("HubSpot integration is a placeholder in this demo.")
+                      onSelectElement({
+                        label: "HubSpot Contact",
+                        subQuestions: [
+                          { type: "short_text", title: "First name", required: true },
+                          { type: "short_text", title: "Last name", required: true },
+                          { type: "email", title: "Work Email", required: true },
+                          { type: "short_text", variant: "phone", title: "Phone number", required: false },
+                          { type: "short_text", title: "Company", required: false },
+                        ],
+                      })
                     }
-                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7]"
+                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7] disabled:opacity-60"
                   >
                     <span className="flex items-center gap-2">
                       <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#FFF1EA] text-[10px] font-bold text-[#FF7A59]">
@@ -418,10 +627,20 @@ function FormElementsModalInner({
                   </button>
                   <button
                     type="button"
+                    disabled={busy}
                     onClick={() =>
-                      setNotice("Salesforce integration is a placeholder in this demo.")
+                      onSelectElement({
+                        label: "Salesforce Lead",
+                        subQuestions: [
+                          { type: "short_text", title: "First name", required: true },
+                          { type: "short_text", title: "Last name", required: true },
+                          { type: "email", title: "Work Email", required: true },
+                          { type: "short_text", variant: "phone", title: "Phone number", required: false },
+                          { type: "short_text", title: "Company", required: false },
+                        ],
+                      })
                     }
-                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7]"
+                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7] disabled:opacity-60"
                   >
                     <span className="flex items-center gap-2">
                       <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#EAF6FF] text-[10px] font-bold text-[#00A1E0]">
@@ -473,6 +692,7 @@ function FormElementsModalInner({
                                 defaultOptions: el.defaultOptions,
                                 required: el.required,
                                 multipleSelection: el.multipleSelection,
+                                subQuestions: el.subQuestions,
                                 special: el.special,
                               });
                             }}

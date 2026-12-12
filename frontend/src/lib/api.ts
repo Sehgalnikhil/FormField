@@ -15,6 +15,7 @@ export interface QuestionItem {
   description: string;
   required: boolean;
   options: string[];
+  columns?: string[];
   multipleSelection?: boolean;
   randomize?: boolean;
   otherOption?: boolean;
@@ -22,7 +23,28 @@ export interface QuestionItem {
   verticalAlignment?: boolean;
   mediaUrl?: string;
   variant?: string;
+  placeholder?: string;
+  customPlaceholder?: boolean;
+  maxLengthEnabled?: boolean;
+  maxLength?: number | null;
+  contactProperty?: string;
+  countryCode?: string;
+  autofill?: boolean;
+  scaleMin?: number;
+  scaleMax?: number;
+  leftLabel?: string;
+  rightLabel?: string;
+  groupId?: string;
+  groupTitle?: string;
+  children?: QuestionItem[];
   logicRules?: { answer: string; jumpToQuestionId: string }[];
+  alwaysGoTo?: string;
+  hideRules?: {
+    sourceQuestionId: string;
+    operator: "is" | "is_not" | "contains" | "not_contains";
+    value: string;
+  }[];
+  calculations?: { answer: string; operation: "add" | "subtract"; amount: string }[];
 }
 
 export interface ContactRecord {
@@ -40,6 +62,8 @@ export interface WelcomeScreen {
   description: string;
   buttonText: string;
   imageUrl?: string;
+  showTimeToComplete?: boolean;
+  showSubmissions?: boolean;
 }
 
 export interface EndingScreen {
@@ -59,6 +83,20 @@ export interface FormTheme {
   backgroundImage?: string;
   welcomeScreen?: WelcomeScreen;
   endingScreen?: EndingScreen;
+  multipleEndings?: EndingScreen[];
+  maxResponses?: number | null;
+  closeDate?: string;
+  closedMessage?: string;
+  bgOverlay?: "none" | "dark" | "light";
+}
+
+export interface FormAnalytics {
+  totalViews: number;
+  completedCount: number;
+  completionRate: number;
+  avgDurationSec: number;
+  partialCount: number;
+  viewsByQuestion: Record<string, number>;
 }
 
 export interface FormRecord {
@@ -79,6 +117,7 @@ export interface FormResponseRecord {
   formId: string;
   answers: Record<string, string>;
   submittedAt: string;
+  isPartial?: boolean;
 }
 
 const API_BASE =
@@ -137,18 +176,81 @@ export const api = {
     }),
   getPublicForm: (slug: string) =>
     request<FormRecord>(`/api/public/forms/${slug}`),
-  submitResponse: (slug: string, answers: Record<string, string>) =>
-    request<{ id: string; formId: string; submittedAt: string }>(
+  submitResponse: (
+    slug: string,
+    answers: Record<string, string>,
+    sessionId?: string
+  ) =>
+    request<{ id: string; formId: string; submittedAt: string; score?: string | null }>(
       `/api/public/forms/${slug}/responses`,
       {
         method: "POST",
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, sessionId: sessionId || "" }),
       }
     ),
+  savePartialResponse: (
+    slug: string,
+    sessionId: string,
+    answers: Record<string, string>
+  ) =>
+    fetch(`${API_BASE}/api/public/forms/${slug}/partial`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, answers }),
+    }).catch(() => undefined),
+  uploadPublicFile: async (slug: string, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API_BASE}/api/public/forms/${slug}/upload`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(body || `Upload failed with status ${res.status}`);
+    }
+    return res.json() as Promise<{ fileName: string; sizeKb: number; url: string }>;
+  },
+  recordFormEvent: (
+    slug: string,
+    payload: {
+      sessionId: string;
+      eventType: "view" | "step" | "partial" | "complete";
+      questionId?: string;
+      durationMs?: number;
+    }
+  ) =>
+    fetch(`${API_BASE}/api/public/forms/${slug}/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => undefined),
   getFormResponses: (id: string) =>
-    request<{ form: FormRecord; responses: FormResponseRecord[] }>(
-      `/api/forms/${id}/responses`
-    ),
+    request<{
+      form: FormRecord;
+      responses: FormResponseRecord[];
+      analytics?: FormAnalytics;
+    }>(`/api/forms/${id}/responses`),
+  uploadMedia: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API_BASE}/api/media/upload`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(body || `Upload failed with status ${res.status}`);
+    }
+    const data = (await res.json()) as { fileName: string; url: string; sizeKb: number };
+    return { ...data, fullUrl: `${API_BASE}${data.url}` };
+  },
+  listMedia: async () => {
+    const items = await request<{ fileName: string; url: string; sizeKb: number }[]>(
+      "/api/media"
+    );
+    return items.map((it) => ({ ...it, fullUrl: `${API_BASE}${it.url}` }));
+  },
   listContacts: () => request<ContactRecord[]>("/api/contacts"),
   createContact: (data: {
     name: string;

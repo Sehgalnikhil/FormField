@@ -29,6 +29,7 @@ import {
   FormElementsModal,
   FormElementsTab,
   SelectedElementPayload,
+  buildQuestionsFromElement,
 } from "@/components/workspace/FormElementsModal";
 
 const QUICK_PROMPTS = [
@@ -237,24 +238,20 @@ export default function CreateFormScreen() {
         return;
       }
 
-      const q = createDefaultQuestion(payload.type || "multiple_choice");
-      if (payload.variant) q.variant = payload.variant;
-      if (payload.defaultTitle) q.title = payload.defaultTitle;
-      if (payload.defaultDescription) q.description = payload.defaultDescription;
-      if (payload.defaultOptions) q.options = payload.defaultOptions;
-      if (typeof payload.required === "boolean") q.required = payload.required;
-      if (payload.multipleSelection) q.multipleSelection = true;
+      const createdQuestions = buildQuestionsFromElement(payload);
       const resolvedTitle =
         formTitle.trim() && formTitle.trim() !== "New form"
           ? formTitle.trim()
+          : payload.subQuestions?.length
+          ? payload.label
           : "My new form";
       const created = await api.createForm({
         title: resolvedTitle,
         description: `Started with ${payload.label}`,
-        questions: [q],
+        questions: createdQuestions,
       });
       setElementsOpen(false);
-      router.push(`/builder/${created.id}?select=${q.id}`);
+      router.push(`/builder/${created.id}?select=${createdQuestions[0].id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create form");
       setBusy(false);

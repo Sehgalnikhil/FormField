@@ -200,28 +200,39 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
       }
     }, 0);
 
-    api
-      .listForms()
-      .then((data) => {
-        if (!cancelled) {
-          setForms(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to connect to the backend API."
-          );
-          setLoading(false);
-        }
-      });
+    const refreshForms = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      api
+        .listForms()
+        .then((data) => {
+          if (!cancelled) {
+            setForms(data);
+            setLoading(false);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Unable to connect to the backend API."
+            );
+            setLoading(false);
+          }
+        });
+    };
+
+    refreshForms();
+    const interval = window.setInterval(refreshForms, 5000);
+    window.addEventListener("focus", refreshForms);
 
     return () => {
       cancelled = true;
       window.clearTimeout(t);
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshForms);
     };
   }, []);
 

@@ -163,11 +163,19 @@ function PublicFormContent() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submittedScore, setSubmittedScore] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
   const autoAdvanceTimer = useRef<number | null>(null);
+  const sessionIdRef = useRef<string>("");
+  const startedAtRef = useRef<number>(0);
 
   useEffect(() => {
+    if (!sessionIdRef.current) {
+      sessionIdRef.current = `sess-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    startedAtRef.current = Date.now();
     api
       .getPublicForm(slug)
       .then((data) => {
@@ -176,6 +184,10 @@ function PublicFormContent() {
           setOnWelcome(true);
         }
         setLoading(false);
+        void api.recordFormEvent(slug, {
+          sessionId: sessionIdRef.current,
+          eventType: "view",
+        });
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Form not found");
@@ -188,6 +200,39 @@ function PublicFormContent() {
 
   const questions = useMemo(() => form?.questions ?? [], [form]);
   const currentQ = questions[step];
+
+  useEffect(() => {
+    if (!form || onWelcome || submitted || !currentQ) return;
+    void api.recordFormEvent(slug, {
+      sessionId: sessionIdRef.current,
+      eventType: "step",
+      questionId: currentQ.id,
+    });
+  }, [form, slug, onWelcome, submitted, currentQ]);
+
+  const recallText = useCallback(
+    (text: string) => {
+      if (!text || !text.includes("@")) return text;
+      const flatFields = questions.flatMap((q) =>
+        q.children && q.children.length > 0 ? q.children : [q]
+      );
+      let out = text;
+      // Sort longest title first so "@First name" matches before "@First"
+      const sorted = [...flatFields].sort(
+        (a, b) => (b.title || "").length - (a.title || "").length
+      );
+      for (const f of sorted) {
+        const title = (f.title || "").trim();
+        const val = (answers[f.id] || "").trim();
+        if (title && val) {
+          const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          out = out.replace(new RegExp(`@${escaped}`, "gi"), val);
+        }
+      }
+      return out;
+    },
+    [questions, answers]
+  );
 
   const choiceOptions = useMemo(() => {
     if (!currentQ) return [];
@@ -207,41 +252,103 @@ function PublicFormContent() {
   const advanceWithAnswers = useCallback(
     async (nextAnswers: Record<string, string>) => {
       if (!form || !currentQ || submitting) return;
+
+      const validateItem = (item: typeof currentQ, rawVal: string): string | null => {
+        const trimmed = rawVal.trim();
+        if (item.required && !trimmed) {
+          return item.title
+            ? `Please fill in "${item.title}" to continue.`
+            : "Please fill this in to continue.";
+        }
+        if (!trimmed) return null;
+        if (item.maxLengthEnabled && item.maxLength && trimmed.length > item.maxLength) {
+          return `"${item.title || "Answer"}" must be ${item.maxLength} characters or fewer.`;
+        }
+        if (item.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+          return "Please enter a valid email address.";
+        }
+        if (item.variant === "phone") {
+          const digits = trimmed.replace(/\D/g, "");
+          if (digits.length < 7 || digits.length > 15) {
+            return "Please enter a valid phone number.";
+          }
+        }
+        if (
+          item.variant === "website" &&
+          !/^https?:\/\/[^\s]+\.[^\s]+/i.test(trimmed)
+        ) {
+          return "Please enter a valid URL starting with http:// or https://.";
+        }
+        return null;
+      };
+
+      if (currentQ.children && currentQ.children.length > 0) {
+        for (const child of currentQ.children) {
+          const msg = validateItem(child, nextAnswers[child.id] || "");
+          if (msg) {
+            setError(msg);
+            return;
+          }
+        }
+      } else {
+        const msg = validateItem(currentQ, nextAnswers[currentQ.id] || "");
+        if (msg) {
+          setError(msg);
+          return;
+        }
+      }
+
       const val = (nextAnswers[currentQ.id] || "").trim();
-      if (currentQ.required && !val) {
-        setError("Please fill this in to continue.");
-        return;
-      }
-      if (
-        currentQ.type === "email" &&
-        val &&
-        !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val)
-      ) {
-        setError("Please enter a valid email address.");
-        return;
-      }
       setError(null);
 
-      // Evaluate conditional logic rules
+      // Evaluate conditional logic rules or default alwaysGoTo
       const matchedRule = (currentQ.logicRules || []).find(
         (r) => r.answer === val
       );
-      if (matchedRule) {
-        if (matchedRule.jumpToQuestionId === "__END__") {
-          setSubmitting(true);
-          try {
-            await api.submitResponse(form.slug, nextAnswers);
-            setSubmitted(true);
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Submission failed");
-          } finally {
-            setSubmitting(false);
-          }
+      const jumpTarget =
+        matchedRule?.jumpToQuestionId || currentQ.alwaysGoTo || "";
+
+      const finishSubmission = async () => {
+        setSubmitting(true);
+        try {
+          const res = await api.submitResponse(
+            form.slug,
+            nextAnswers,
+            sessionIdRef.current
+          );
+          setSubmittedScore(res.score ?? null);
+          setSubmitted(true);
+          void api.recordFormEvent(form.slug, {
+            sessionId: sessionIdRef.current,
+            eventType: "complete",
+            durationMs: Math.max(0, Date.now() - startedAtRef.current),
+          });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Submission failed");
+        } finally {
+          setSubmitting(false);
+        }
+      };
+
+      if (currentQ.variant === "statement") {
+        void api.recordFormEvent(form.slug, {
+          sessionId: sessionIdRef.current,
+          eventType: "partial",
+          questionId: currentQ.id,
+        });
+        void api.savePartialResponse(
+          form.slug,
+          sessionIdRef.current,
+          nextAnswers
+        );
+      }
+
+      if (jumpTarget) {
+        if (jumpTarget === "__END__") {
+          await finishSubmission();
           return;
         }
-        const targetIdx = questions.findIndex(
-          (q) => q.id === matchedRule.jumpToQuestionId
-        );
+        const targetIdx = questions.findIndex((q) => q.id === jumpTarget);
         if (targetIdx > step) {
           setDirection(1);
           setHistory((prev) => [...prev, step]);
@@ -250,20 +357,30 @@ function PublicFormContent() {
         }
       }
 
-      if (step < questions.length - 1) {
+      const isQuestionHidden = (q: typeof currentQ) => {
+        const rules = q.hideRules || [];
+        if (rules.length === 0) return false;
+        return rules.some((rule) => {
+          const ans = (nextAnswers[rule.sourceQuestionId] || "").trim().toLowerCase();
+          const expected = rule.value.trim().toLowerCase();
+          if (rule.operator === "is_not") return ans !== expected;
+          if (rule.operator === "contains") return Boolean(expected && ans.includes(expected));
+          if (rule.operator === "not_contains") return Boolean(expected && !ans.includes(expected));
+          return ans === expected;
+        });
+      };
+
+      let nextStep = step + 1;
+      while (nextStep < questions.length && isQuestionHidden(questions[nextStep])) {
+        nextStep += 1;
+      }
+
+      if (nextStep < questions.length) {
         setDirection(1);
         setHistory((prev) => [...prev, step]);
-        setStep((s) => s + 1);
+        setStep(nextStep);
       } else {
-        setSubmitting(true);
-        try {
-          await api.submitResponse(form.slug, nextAnswers);
-          setSubmitted(true);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "Submission failed");
-        } finally {
-          setSubmitting(false);
-        }
+        await finishSubmission();
       }
     },
     [form, currentQ, submitting, questions, step]
@@ -432,8 +549,27 @@ function PublicFormContent() {
         backgroundColor: form.theme.background || "#2A222B",
         color: form.theme.textColor || "#FAF9FB",
         fontFamily: form.theme.fontFamily || undefined,
+        backgroundImage: form.theme.backgroundImage
+          ? `url(${form.theme.backgroundImage})`
+          : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
       }}
     >
+      {/* Background Scrim Overlay when backgroundImage is set */}
+      {form.theme.backgroundImage && form.theme.bgOverlay === "dark" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-black/45"
+        />
+      )}
+      {form.theme.backgroundImage && form.theme.bgOverlay === "light" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 bg-white/50"
+        />
+      )}
+
       {/* Subtle 3D Ambient Lighting Backdrop */}
       <div
         aria-hidden="true"
@@ -481,6 +617,16 @@ function PublicFormContent() {
               style={{ transformStyle: "preserve-3d" }}
               className="text-center space-y-5"
             >
+              {welcome.imageUrl && (
+                <div className="flex justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={welcome.imageUrl}
+                    alt={welcome.title || "Welcome"}
+                    className="max-h-48 rounded-xl object-cover border border-current/15 shadow-md"
+                  />
+                </div>
+              )}
               <h1 className="font-display-serif text-[40px] sm:text-[52px] leading-[1.1] tracking-tight">
                 {welcome.title}
               </h1>
@@ -511,6 +657,18 @@ function PublicFormContent() {
                   press <strong>Enter</strong> <CornerDownLeft className="h-3 w-3" />
                 </span>
               </div>
+              {(welcome.showTimeToComplete !== false || welcome.showSubmissions) && (
+                <div className="flex items-center justify-center gap-4 text-[12px] opacity-65">
+                  {welcome.showTimeToComplete !== false && (
+                    <span>
+                      Takes {Math.max(1, Math.ceil(questions.length * 0.5))} min
+                    </span>
+                  )}
+                  {welcome.showSubmissions && (
+                    <span>{form.responseCount} submissions</span>
+                  )}
+                </div>
+              )}
             </motion.div>
           ) : submitted ? (
             <motion.div
@@ -532,12 +690,20 @@ function PublicFormContent() {
                 <Check className="h-8 w-8" strokeWidth={2.5} />
               </motion.div>
               <h1 className="font-display-serif text-[40px] sm:text-[50px] leading-[1.1]">
-                {ending?.title || "Thanks for completing this form!"}
+                {recallText(ending?.title || "Thanks for completing this form!")}
               </h1>
               <p className="mx-auto max-w-md text-[16px] leading-relaxed opacity-80">
-                {ending?.description ||
-                  "Your response has been saved to the database."}
+                {recallText(
+                  ending?.description ||
+                    "Your response has been saved to the database."
+                )}
               </p>
+              {submittedScore !== null && (
+                <div className="inline-flex items-center gap-2 rounded-full border border-current/25 bg-current/[0.06] px-4 py-1.5 text-[14px] font-semibold">
+                  <span>Your score:</span>
+                  <span>{submittedScore}</span>
+                </div>
+              )}
               <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
                 <Link
                   href={`/results/${form.id}`}
@@ -582,17 +748,153 @@ function PublicFormContent() {
                 </div>
 
                 <h1 className="font-display-serif text-[30px] sm:text-[40px] leading-[1.15] tracking-tight">
-                  {currentQ.title || "Untitled question"}
+                  {recallText(currentQ.title || "Untitled question")}
                 </h1>
                 {currentQ.description && (
                   <p className="mt-2.5 text-[16px] leading-relaxed opacity-75">
-                    {currentQ.description}
+                    {recallText(currentQ.description)}
                   </p>
                 )}
 
                 {/* Input Control for all question types & specialized variants */}
                 <div className="mt-8">
-                  {currentQ.variant === "signature" ? (
+                  {currentQ.children && currentQ.children.length > 0 ? (
+                    <div className="max-w-lg space-y-6">
+                      {currentQ.children.map((child, cIdx) => {
+                        const defaultPh =
+                          child.type === "email"
+                            ? "name@example.com"
+                            : child.variant === "phone"
+                            ? "(201) 555-0123"
+                            : child.variant === "website"
+                            ? "https://example.com"
+                            : "Type your answer here...";
+                        const ph = child.placeholder?.trim() || defaultPh;
+                        return (
+                          <div key={child.id}>
+                            <label className="block text-[14px] font-medium opacity-85 mb-1.5">
+                              {child.title || `Field ${cIdx + 1}`}
+                              {child.required && <span className="ml-1">*</span>}
+                            </label>
+                            {child.type === "multiple_choice" &&
+                            child.variant === "dropdown" ? (
+                              <select
+                                value={answers[child.id] || ""}
+                                onChange={(e) => {
+                                  setAnswers({
+                                    ...answers,
+                                    [child.id]: e.target.value,
+                                  });
+                                  if (error) setError(null);
+                                }}
+                                className="w-full rounded-[8px] border border-current/30 bg-current/[0.06] px-3 py-2.5 text-[16px] focus:border-current focus:outline-none"
+                              >
+                                <option value="">Select an option...</option>
+                                {(child.options || []).map((opt) => (
+                                  <option
+                                    key={opt}
+                                    value={opt}
+                                    className="text-[#191919]"
+                                  >
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : child.type === "multiple_choice" ? (
+                              <div className="flex flex-wrap gap-2">
+                                {(child.options || []).map((opt) => {
+                                  const active = answers[child.id] === opt;
+                                  return (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => {
+                                        setAnswers({
+                                          ...answers,
+                                          [child.id]: opt,
+                                        });
+                                        if (error) setError(null);
+                                      }}
+                                      className={`rounded-[8px] border px-3.5 py-2 text-[14px] transition-colors ${
+                                        active
+                                          ? "border-current bg-current/15 font-medium"
+                                          : "border-current/25 bg-current/[0.04] hover:border-current/55"
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : child.type === "long_text" ? (
+                              <textarea
+                                rows={2}
+                                value={answers[child.id] || ""}
+                                maxLength={
+                                  child.maxLengthEnabled && child.maxLength
+                                    ? child.maxLength
+                                    : undefined
+                                }
+                                onChange={(e) => {
+                                  setAnswers({
+                                    ...answers,
+                                    [child.id]: e.target.value,
+                                  });
+                                  if (error) setError(null);
+                                }}
+                                placeholder={ph}
+                                className="w-full rounded-[10px] border border-current/25 bg-current/[0.04] p-3 text-[16px] placeholder:opacity-40 focus:border-current focus:outline-none"
+                              />
+                            ) : (
+                              <div className="flex items-center gap-2 border-b-2 border-current/30 focus-within:border-current transition-colors">
+                                {child.variant === "phone" && (
+                                  <span className="text-[15px] font-medium opacity-70 shrink-0 pb-2">
+                                    {child.countryCode || "+1"}
+                                  </span>
+                                )}
+                                <input
+                                  type={
+                                    child.type === "email"
+                                      ? "email"
+                                      : child.variant === "phone"
+                                      ? "tel"
+                                      : child.variant === "website"
+                                      ? "url"
+                                      : "text"
+                                  }
+                                  value={answers[child.id] || ""}
+                                  maxLength={
+                                    child.maxLengthEnabled && child.maxLength
+                                      ? child.maxLength
+                                      : undefined
+                                  }
+                                  onChange={(e) => {
+                                    setAnswers({
+                                      ...answers,
+                                      [child.id]: e.target.value,
+                                    });
+                                    if (error) setError(null);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      e.key === "Enter" &&
+                                      cIdx === (currentQ.children?.length || 1) - 1
+                                    ) {
+                                      e.preventDefault();
+                                      handleNext();
+                                    }
+                                  }}
+                                  placeholder={ph}
+                                  autoFocus={cIdx === 0}
+                                  className="w-full bg-transparent pb-2 text-[18px] placeholder:opacity-40 focus:outline-none"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : currentQ.variant === "signature" ? (
                     <SignaturePad
                       value={answers[currentQ.id] || ""}
                       accent={accent}
@@ -603,27 +905,43 @@ function PublicFormContent() {
                     />
                   ) : currentQ.variant === "file_upload" ? (
                     <label className="flex max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed border-current/30 bg-current/[0.04] px-6 py-8 text-center transition-colors hover:border-current/60 hover:bg-current/[0.08]">
-                      <Upload className="h-6 w-6 opacity-75" />
+                      {uploading ? (
+                        <Loader2 className="h-6 w-6 animate-spin opacity-75" />
+                      ) : (
+                        <Upload className="h-6 w-6 opacity-75" />
+                      )}
                       <span className="text-[14.5px] font-medium">
-                        {answers[currentQ.id]
-                          ? `Selected: ${answers[currentQ.id]}`
+                        {uploading
+                          ? "Uploading file..."
+                          : answers[currentQ.id]
+                          ? `Uploaded: ${answers[currentQ.id].split("|")[0]}`
                           : "Choose a file or drop it here"}
                       </span>
                       <span className="text-[12px] opacity-60">
-                        Saves file name and size with your response
+                        Uploads directly to server storage (max 10 MB)
                       </span>
                       <input
                         type="file"
+                        disabled={uploading}
                         className="sr-only"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
-                          const sizeKb = Math.max(1, Math.round(file.size / 1024));
-                          setAnswers({
-                            ...answers,
-                            [currentQ.id]: `${file.name} (${sizeKb} KB)`,
-                          });
-                          if (error) setError(null);
+                          setUploading(true);
+                          setError(null);
+                          try {
+                            const uploaded = await api.uploadPublicFile(slug, file);
+                            setAnswers({
+                              ...answers,
+                              [currentQ.id]: `${uploaded.fileName} (${uploaded.sizeKb} KB)|${uploaded.url}`,
+                            });
+                          } catch (err) {
+                            setError(
+                              err instanceof Error ? err.message : "File upload failed"
+                            );
+                          } finally {
+                            setUploading(false);
+                          }
                         }}
                       />
                     </label>
@@ -962,6 +1280,11 @@ function PublicFormContent() {
                               : "text"
                           }
                           value={answers[currentQ.id] || ""}
+                          maxLength={
+                            currentQ.maxLengthEnabled && currentQ.maxLength
+                              ? currentQ.maxLength
+                              : undefined
+                          }
                           onChange={(e) => {
                             setAnswers({ ...answers, [currentQ.id]: e.target.value });
                             if (error) setError(null);
@@ -973,11 +1296,16 @@ function PublicFormContent() {
                             }
                           }}
                           placeholder={
-                            currentQ.type === "email"
+                            currentQ.placeholder?.trim() ||
+                            (currentQ.type === "email"
                               ? "name@example.com"
+                              : currentQ.variant === "phone"
+                              ? "(201) 555-0123"
+                              : currentQ.variant === "website"
+                              ? "https://example.com"
                               : currentQ.type === "number"
                               ? "Enter a number..."
-                              : "Type your answer here..."
+                              : "Type your answer here...")
                           }
                           autoFocus
                           className="w-full border-b-2 border-current/30 bg-transparent py-3 text-[22px] sm:text-[26px] placeholder:opacity-35 focus:border-current focus:outline-none transition-colors"

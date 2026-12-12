@@ -71,7 +71,7 @@ export function WorkspaceHeader({
               className="rounded border border-[#3C323F] bg-white px-2 py-0.5 text-[22px] font-normal text-[#29252B] focus:outline-none"
             />
           ) : (
-            <h1 className="text-[22px] font-normal tracking-[-0.015em] text-[#29252B]">
+            <h1 className="text-[22px] font-medium tracking-[-0.02em] text-[#29252B]">
               {workspaceName}
             </h1>
           )}

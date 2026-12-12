@@ -1,9 +1,32 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import { Puzzle } from "lucide-react";
 import { FormRecord } from "@/lib/api";
 import { FormContextMenu } from "./FormContextMenu";
+
+const THUMB_PALETTE = [
+  { bg: "#F3EAFB", fg: "#7C3AED" },
+  { bg: "#FCE7F3", fg: "#BE185D" },
+  { bg: "#E6F0FA", fg: "#1D4ED8" },
+  { bg: "#E6F4EE", fg: "#137A63" },
+  { bg: "#FEF3C7", fg: "#B45309" },
+  { bg: "#3C323F", fg: "#FFFFFF" },
+];
+
+function getThumbColors(form: FormRecord) {
+  const bg = (form.theme?.background || "").toUpperCase();
+  if (bg && bg !== "#FFFFFF" && bg !== "#FAF9FB") {
+    return { bg: form.theme.background, fg: form.theme.textColor || "#FFFFFF" };
+  }
+  let hash = 0;
+  for (let i = 0; i < form.id.length; i += 1) {
+    hash = (hash * 31 + form.id.charCodeAt(i)) % THUMB_PALETTE.length;
+  }
+  return THUMB_PALETTE[Math.abs(hash) % THUMB_PALETTE.length];
+}
 
 interface FormsListProps {
   forms: FormRecord[];
@@ -30,10 +53,11 @@ export function FormsList({
   onDelete,
   onMoveWorkspace,
 }: FormsListProps) {
+  const reducedMotion = useReducedMotion();
   return (
     <div className="space-y-2">
-      {/* Compact Column Headers (Form name header omitted per reference) */}
-      <div className="hidden md:grid grid-cols-12 items-center px-3.5 py-1 text-[12.5px] font-normal text-[#666666]">
+      {/* Compact Column Headers */}
+      <div className="hidden md:grid grid-cols-12 items-center px-3.5 py-1 text-[12px] font-medium tracking-[0.01em] text-[#7A7580]">
         <div className="col-span-5" />
         <div className="col-span-1 text-center">Contacts</div>
         <div className="col-span-1 text-center">Responses</div>
@@ -43,65 +67,86 @@ export function FormsList({
         <div className="col-span-1 text-right" />
       </div>
 
-      {/* Compact White Form Rows (43px height) */}
+      {/* Form Rows */}
       <div className="space-y-2">
-        {forms.map((form) => {
+        {forms.map((form, idx) => {
           const updatedLabel = new Date(form.updatedAt).toLocaleDateString(
             undefined,
             { month: "short", day: "numeric" }
           );
           const completionLabel = form.responseCount > 0 ? "100%" : "—";
+          const thumb = getThumbColors(form);
 
           return (
-            <div
+            <motion.div
               key={form.id}
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.22,
+                delay: Math.min(idx * 0.03, 0.24),
+                ease: [0.22, 1, 0.36, 1],
+              }}
+              whileHover={reducedMotion ? undefined : { x: 2 }}
               onClick={() => onOpen(form)}
-              className="grid grid-cols-12 items-center h-[43px] rounded-[10px] border border-[#ECECEC] bg-white px-3.5 cursor-pointer transition-colors hover:border-[#D7D6DB] hover:bg-[#FCFCFD]"
+              className="group grid grid-cols-12 items-center h-[48px] rounded-[11px] border border-[#EAEAEF] bg-white px-3.5 cursor-pointer transition-all duration-150 hover:border-[#D5D1DD] hover:shadow-[0_3px_12px_rgba(41,37,43,0.04)]"
             >
               {/* Form Name + Thumbnail */}
               <div className="col-span-8 md:col-span-5 flex items-center gap-3 min-w-0 pr-2">
                 <span
-                  className="h-6 w-6 shrink-0 rounded-[6px] flex items-center justify-center text-[11px] font-medium border border-black/10"
+                  className="h-7 w-7 shrink-0 rounded-[7px] flex items-center justify-center text-[11.5px] font-semibold border border-black/5 shadow-2xs"
                   style={{
-                    backgroundColor: form.theme?.background || "#3C323F",
-                    color: form.theme?.textColor || "#FFFFFF",
+                    backgroundColor: thumb.bg,
+                    color: thumb.fg,
                   }}
                 >
                   {form.title.charAt(0).toUpperCase()}
                 </span>
-                <span className="text-[13px] font-normal text-[#29252B] truncate">
+                <span className="text-[13.5px] font-medium tracking-[-0.01em] text-[#29252B] truncate group-hover:text-black">
                   {form.title}
                 </span>
-                {form.status === "draft" && (
-                  <span className="shrink-0 rounded bg-[#F3F3F3] px-1.5 py-0.5 text-[10px] text-[#666666]">
+                {form.status === "published" ? (
+                  <span className="shrink-0 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2 py-0.5 text-[10.5px] font-medium text-[#1F7A70]">
+                    Live
+                  </span>
+                ) : (
+                  <span className="shrink-0 rounded-full bg-[#F3F2F5] px-2 py-0.5 text-[10.5px] font-medium text-[#6B6670]">
                     Draft
                   </span>
                 )}
               </div>
 
               {/* Contacts */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] text-[#666666]">
+              <div className="hidden md:block col-span-1 text-center text-[12.5px] tabular-nums text-[#6B6670]">
                 {form.responseCount > 0 ? form.responseCount : "—"}
               </div>
 
               {/* Responses */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] text-[#29252B]">
+              <div className="hidden md:block col-span-1 text-center text-[12.5px] font-medium tabular-nums text-[#29252B]">
                 {form.responseCount > 0 ? form.responseCount : "—"}
               </div>
 
-              {/* Completed (actual completion info, not publish status) */}
-              <div className="hidden md:block col-span-2 text-center text-[12.5px] text-[#666666]">
+              {/* Completed */}
+              <div className="hidden md:block col-span-2 text-center text-[12.5px] tabular-nums text-[#6B6670]">
                 {completionLabel}
               </div>
 
               {/* Updated */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] text-[#666666]">
+              <div className="hidden md:block col-span-1 text-center text-[12.5px] tabular-nums text-[#6B6670]">
                 {updatedLabel}
               </div>
 
               {/* Integrations */}
-              <div className="hidden md:flex col-span-1 justify-center text-[#888888]">
-                <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="hidden md:flex col-span-1 justify-center">
+                <Link
+                  href={`/builder/${form.id}?tab=connect`}
+                  onClick={(e) => e.stopPropagation()}
+                  title="Configure form integrations"
+                  aria-label={`Configure integrations for ${form.title}`}
+                  className="rounded-md p-1.5 text-[#88858E] hover:bg-[#F3F2F5] hover:text-[#29252B] transition-colors"
+                >
+                  <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
               </div>
 
               {/* Actions */}
@@ -119,7 +164,7 @@ export function FormsList({
                   onMoveWorkspace={onMoveWorkspace}
                 />
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>

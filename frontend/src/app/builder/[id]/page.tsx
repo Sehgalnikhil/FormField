@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Loader2,
   X,
@@ -16,6 +17,8 @@ import {
   CheckCircle2,
   GitBranch,
   Send,
+  Sparkles,
+  ExternalLink,
 } from "lucide-react";
 import {
   api,
@@ -33,10 +36,12 @@ import { EditorToolbar } from "@/components/builder/EditorToolbar";
 import { CentralCanvas } from "@/components/builder/CentralCanvas";
 import { RightSettingsPanel } from "@/components/builder/RightSettingsPanel";
 import { DesignDrawer } from "@/components/builder/DesignDrawer";
+import { LogicModal } from "@/components/builder/LogicModal";
 import { createDefaultQuestion } from "@/components/builder/questionTypes";
 import {
   FormElementsModal,
   SelectedElementPayload,
+  buildQuestionsFromElement,
 } from "@/components/workspace/FormElementsModal";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
@@ -102,6 +107,10 @@ function BuilderContent() {
   const [previewStep, setPreviewStep] = useState<number>(-1);
   const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({});
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [logicModalOpen, setLogicModalOpen] = useState(false);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [publishCopied, setPublishCopied] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const t = window.setTimeout(() => setSession(demoAuth.getSession()), 0);
@@ -201,6 +210,10 @@ function BuilderContent() {
       ...orig,
       id: `q-${Date.now()}`,
       title: orig.title ? `${orig.title} (Copy)` : "",
+      children: orig.children?.map((c, cIdx) => ({
+        ...c,
+        id: `q-${Date.now()}-${cIdx}-${Math.random().toString(36).slice(2, 5)}`,
+      })),
     };
     const nextQs = [...form.questions];
     nextQs.splice(idx + 1, 0, copy);
@@ -215,6 +228,68 @@ function BuilderContent() {
     if (selection.kind === "question" && selection.id === id) {
       setSelection({ kind: "question", id: nextQs[0].id });
     }
+  };
+
+  const handleUpdateChild = (
+    parentId: string,
+    childId: string,
+    patch: Partial<QuestionItem>
+  ) => {
+    const nextQs = form.questions.map((q) => {
+      if (q.id !== parentId) return q;
+      return {
+        ...q,
+        children: (q.children || []).map((c) =>
+          c.id === childId ? { ...c, ...patch } : c
+        ),
+      };
+    });
+    scheduleAutosave({ ...form, questions: nextQs });
+  };
+
+  const handleAddChild = (parentId: string) => {
+    const newChild = createDefaultQuestion("short_text");
+    newChild.title = "New field";
+    newChild.placeholder = "Type your answer...";
+    const nextQs = form.questions.map((q) =>
+      q.id === parentId
+        ? { ...q, children: [...(q.children || []), newChild] }
+        : q
+    );
+    scheduleAutosave({ ...form, questions: nextQs });
+    setSelection({ kind: "question", id: parentId, childId: newChild.id });
+  };
+
+  const handleDeleteChild = (parentId: string, childId: string) => {
+    const nextQs = form.questions.map((q) => {
+      if (q.id !== parentId) return q;
+      const children = q.children || [];
+      if (children.length <= 1) return q;
+      return { ...q, children: children.filter((c) => c.id !== childId) };
+    });
+    scheduleAutosave({ ...form, questions: nextQs });
+    if (
+      selection.kind === "question" &&
+      selection.id === parentId &&
+      selection.childId === childId
+    ) {
+      setSelection({ kind: "question", id: parentId });
+    }
+  };
+
+  const handleReorderChild = (
+    parentId: string,
+    fromIdx: number,
+    toIdx: number
+  ) => {
+    const nextQs = form.questions.map((q) => {
+      if (q.id !== parentId || !q.children) return q;
+      const copy = [...q.children];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return { ...q, children: copy };
+    });
+    scheduleAutosave({ ...form, questions: nextQs });
   };
 
   const handleReorderQuestions = (activeId: string, overId: string) => {
@@ -238,12 +313,27 @@ function BuilderContent() {
 
   const handlePublishToggle = async () => {
     const nextStatus = form.status === "published" ? "draft" : "published";
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const latest = latestFormRef.current || form;
     setSaving(true);
     try {
-      const updated = await api.updateForm(form.id, { status: nextStatus });
+      const updated = await api.updateForm(form.id, {
+        title: latest.title,
+        description: latest.description,
+        theme: latest.theme,
+        questions: latest.questions,
+        status: nextStatus,
+      });
       setForm(updated);
       latestFormRef.current = updated;
       setSavedAt(new Date().toLocaleTimeString());
+      if (nextStatus === "published") {
+        setPublishCopied(false);
+        setPublishModalOpen(true);
+      }
     } finally {
       setSaving(false);
     }
@@ -263,13 +353,68 @@ function BuilderContent() {
       ? form.questions[previewStep]
       : null;
 
+  const handleShareClick = async () => {
+    if (form.status !== "published") {
+      await handlePublishToggle();
+    } else {
+      setPublishCopied(false);
+      setPublishModalOpen(true);
+    }
+  };
+
   const handlePreviewNext = () => {
     if (!previewQ) return;
-    if (previewQ.required && !previewAnswers[previewQ.id]?.trim()) {
-      setPreviewError("This question is required.");
-      return;
+    const validateField = (item: QuestionItem, raw: string): string | null => {
+      const val = raw.trim();
+      if (item.required && !val) {
+        return item.title
+          ? `"${item.title}" is required.`
+          : "This question is required.";
+      }
+      if (!val) return null;
+      if (item.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val)) {
+        return "Please enter a valid email address.";
+      }
+      if (item.variant === "phone") {
+        const digits = val.replace(/\D/g, "");
+        if (digits.length < 7 || digits.length > 15) {
+          return "Please enter a valid phone number.";
+        }
+      }
+      return null;
+    };
+
+    if (previewQ.children && previewQ.children.length > 0) {
+      for (const child of previewQ.children) {
+        const msg = validateField(child, previewAnswers[child.id] || "");
+        if (msg) {
+          setPreviewError(msg);
+          return;
+        }
+      }
+    } else {
+      const msg = validateField(previewQ, previewAnswers[previewQ.id] || "");
+      if (msg) {
+        setPreviewError(msg);
+        return;
+      }
     }
     setPreviewError(null);
+
+    const ans = (previewAnswers[previewQ.id] || "").trim();
+    const matchedRule = (previewQ.logicRules || []).find((r) => r.answer === ans);
+    const jumpTarget = matchedRule?.jumpToQuestionId || previewQ.alwaysGoTo || "";
+    if (jumpTarget === "__END__") {
+      setPreviewStep(form.questions.length);
+      return;
+    }
+    if (jumpTarget) {
+      const idx = form.questions.findIndex((q) => q.id === jumpTarget);
+      if (idx > previewStep) {
+        setPreviewStep(idx);
+        return;
+      }
+    }
     setPreviewStep((s) => s + 1);
   };
 
@@ -286,6 +431,7 @@ function BuilderContent() {
         saving={saving}
         savedAt={savedAt}
         onPublishToggle={handlePublishToggle}
+        onShareClick={handleShareClick}
         onOpenComingSoon={(label) =>
           setInfoModal({
             title: label,
@@ -317,6 +463,8 @@ function BuilderContent() {
             onDuplicateQuestion={handleDuplicateQuestion}
             onDeleteQuestion={handleDeleteQuestion}
             onReorderQuestions={handleReorderQuestions}
+            onReorderChild={handleReorderChild}
+            onDeleteChild={handleDeleteChild}
             onEnableWelcome={() => {
               handleUpdateTheme({
                 welcomeScreen: { ...welcome, enabled: true },
@@ -354,7 +502,13 @@ function BuilderContent() {
               selection={selection}
               welcome={welcome}
               ending={ending}
+              responseCount={form.responseCount}
               onUpdateQuestion={handleUpdateQuestion}
+              onUpdateChild={handleUpdateChild}
+              onSelectChild={(childId) =>
+                activeQuestion &&
+                setSelection({ kind: "question", id: activeQuestion.id, childId })
+              }
               onUpdateWelcome={(patch) =>
                 handleUpdateTheme({ welcomeScreen: { ...welcome, ...patch } })
               }
@@ -369,8 +523,19 @@ function BuilderContent() {
             <RightSettingsPanel
               question={activeQuestion}
               selection={selection}
+              welcome={welcome}
+              onUpdateWelcome={(patch) =>
+                handleUpdateTheme({ welcomeScreen: { ...welcome, ...patch } })
+              }
               onUpdateQuestion={handleUpdateQuestion}
-              onOpenLogic={() => setActiveTopTab("workflow")}
+              onUpdateChild={handleUpdateChild}
+              onAddChild={handleAddChild}
+              onDeleteChild={handleDeleteChild}
+              onSelectChild={(childId) =>
+                activeQuestion &&
+                setSelection({ kind: "question", id: activeQuestion.id, childId })
+              }
+              onOpenLogic={() => setLogicModalOpen(true)}
               onOpenComments={() => setCommentsOpen(true)}
               onOpenHelp={() =>
                 setInfoModal({
@@ -765,105 +930,179 @@ function BuilderContent() {
                     <p className="text-[14px] opacity-75">{previewQ.description}</p>
                   )}
 
-                  {(previewQ.type === "multiple_choice" ||
-                    previewQ.type === "yes_no") && (
-                    <div className="space-y-2 pt-1">
-                      {[
-                        ...previewQ.options,
-                        ...(previewQ.otherOption ? ["Other"] : []),
-                        ...(previewQ.noneOption ? ["None of the above"] : []),
-                      ].map((opt) => {
-                        const active = previewAnswers[previewQ.id] === opt;
+                  {previewQ.children && previewQ.children.length > 0 ? (
+                    <div className="space-y-4 pt-1">
+                      {previewQ.children.map((child) => {
+                        const ph =
+                          child.placeholder?.trim() ||
+                          (child.type === "email"
+                            ? "name@example.com"
+                            : child.variant === "phone"
+                            ? "(201) 555-0123"
+                            : "Type your answer...");
                         return (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => {
-                              setPreviewAnswers({
-                                ...previewAnswers,
-                                [previewQ.id]: opt,
-                              });
-                              setPreviewError(null);
-                            }}
-                            className={`w-full rounded-[8px] border px-3.5 py-2 text-left text-[14px] ${
-                              active
-                                ? "border-current bg-current/15 font-medium"
-                                : "border-current/25 hover:bg-current/5"
-                            }`}
-                          >
-                            {opt}
-                          </button>
+                          <div key={child.id}>
+                            <label className="block text-[12.5px] font-medium opacity-80 mb-1">
+                              {child.title}
+                              {child.required && " *"}
+                            </label>
+                            {child.type === "multiple_choice" &&
+                            child.variant === "dropdown" ? (
+                              <select
+                                value={previewAnswers[child.id] || ""}
+                                onChange={(e) => {
+                                  setPreviewAnswers({
+                                    ...previewAnswers,
+                                    [child.id]: e.target.value,
+                                  });
+                                  setPreviewError(null);
+                                }}
+                                className="w-full rounded-[8px] border border-current/30 bg-transparent px-3 py-2 text-[14px]"
+                              >
+                                <option value="">Select...</option>
+                                {(child.options || []).map((opt) => (
+                                  <option key={opt} value={opt} className="text-[#191919]">
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={child.type === "email" ? "email" : "text"}
+                                value={previewAnswers[child.id] || ""}
+                                onChange={(e) => {
+                                  setPreviewAnswers({
+                                    ...previewAnswers,
+                                    [child.id]: e.target.value,
+                                  });
+                                  setPreviewError(null);
+                                }}
+                                placeholder={ph}
+                                className="w-full border-b border-current/35 bg-transparent py-1.5 text-[15px] focus:outline-none"
+                              />
+                            )}
+                          </div>
                         );
                       })}
                     </div>
-                  )}
+                  ) : (
+                    <>
+                      {(previewQ.type === "multiple_choice" ||
+                        previewQ.type === "yes_no") && (
+                        <div className="space-y-2 pt-1">
+                          {[
+                            ...previewQ.options,
+                            ...(previewQ.otherOption ? ["Other"] : []),
+                            ...(previewQ.noneOption ? ["None of the above"] : []),
+                          ].map((opt) => {
+                            const active = previewAnswers[previewQ.id] === opt;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => {
+                                  setPreviewAnswers({
+                                    ...previewAnswers,
+                                    [previewQ.id]: opt,
+                                  });
+                                  setPreviewError(null);
+                                }}
+                                className={`w-full rounded-[8px] border px-3.5 py-2 text-left text-[14px] ${
+                                  active
+                                    ? "border-current bg-current/15 font-medium"
+                                    : "border-current/25 hover:bg-current/5"
+                                }`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
 
-                  {(previewQ.type === "short_text" ||
-                    previewQ.type === "email" ||
-                    previewQ.type === "number" ||
-                    previewQ.type === "date") && (
-                    <input
-                      type={
-                        previewQ.type === "email"
-                          ? "email"
-                          : previewQ.type === "number"
-                          ? "number"
-                          : previewQ.type === "date"
-                          ? "date"
-                          : "text"
-                      }
-                      value={previewAnswers[previewQ.id] || ""}
-                      onChange={(e) => {
-                        setPreviewAnswers({
-                          ...previewAnswers,
-                          [previewQ.id]: e.target.value,
-                        });
-                        setPreviewError(null);
-                      }}
-                      placeholder="Type your answer..."
-                      className="w-full border-b border-current/35 bg-transparent py-2 text-[18px] focus:outline-none"
-                    />
-                  )}
-
-                  {previewQ.type === "long_text" && (
-                    <textarea
-                      rows={3}
-                      value={previewAnswers[previewQ.id] || ""}
-                      onChange={(e) => {
-                        setPreviewAnswers({
-                          ...previewAnswers,
-                          [previewQ.id]: e.target.value,
-                        });
-                        setPreviewError(null);
-                      }}
-                      placeholder="Type your answer..."
-                      className="w-full rounded-[8px] border border-current/30 bg-transparent p-2.5 text-[15px] focus:outline-none"
-                    />
-                  )}
-
-                  {previewQ.type === "rating" && (
-                    <div className="flex gap-2">
-                      {["1", "2", "3", "4", "5"].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => {
+                      {(previewQ.type === "short_text" ||
+                        previewQ.type === "email" ||
+                        previewQ.type === "number" ||
+                        previewQ.type === "date") && (
+                        <input
+                          type={
+                            previewQ.type === "email"
+                              ? "email"
+                              : previewQ.type === "number"
+                              ? "number"
+                              : previewQ.type === "date"
+                              ? "date"
+                              : "text"
+                          }
+                          value={previewAnswers[previewQ.id] || ""}
+                          onChange={(e) => {
                             setPreviewAnswers({
                               ...previewAnswers,
-                              [previewQ.id]: n,
+                              [previewQ.id]: e.target.value,
                             });
                             setPreviewError(null);
                           }}
-                          className={`h-10 w-10 rounded-[8px] border text-[14px] ${
-                            previewAnswers[previewQ.id] === n
-                              ? "border-current bg-current/20 font-semibold"
-                              : "border-current/30"
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
+                          placeholder={previewQ.placeholder?.trim() || "Type your answer..."}
+                          className="w-full border-b border-current/35 bg-transparent py-2 text-[18px] focus:outline-none"
+                        />
+                      )}
+
+                      {previewQ.type === "long_text" && (
+                        <textarea
+                          rows={3}
+                          value={previewAnswers[previewQ.id] || ""}
+                          onChange={(e) => {
+                            setPreviewAnswers({
+                              ...previewAnswers,
+                              [previewQ.id]: e.target.value,
+                            });
+                            setPreviewError(null);
+                          }}
+                          placeholder={previewQ.placeholder?.trim() || "Type your answer..."}
+                          className="w-full rounded-[8px] border border-current/30 bg-transparent p-2.5 text-[15px] focus:outline-none"
+                        />
+                      )}
+
+                      {previewQ.type === "rating" && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(previewQ.variant === "nps"
+                            ? Array.from({ length: 11 }, (_, i) => String(i))
+                            : previewQ.variant === "opinion_scale"
+                            ? Array.from(
+                                {
+                                  length: Math.max(
+                                    2,
+                                    (previewQ.scaleMax ?? 7) -
+                                      (previewQ.scaleMin ?? 1) +
+                                      1
+                                  ),
+                                },
+                                (_, i) => String((previewQ.scaleMin ?? 1) + i)
+                              )
+                            : ["1", "2", "3", "4", "5"]
+                          ).map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => {
+                                setPreviewAnswers({
+                                  ...previewAnswers,
+                                  [previewQ.id]: n,
+                                });
+                                setPreviewError(null);
+                              }}
+                              className={`h-9 min-w-9 px-2 rounded-[8px] border text-[13px] ${
+                                previewAnswers[previewQ.id] === n
+                                  ? "border-current bg-current/20 font-semibold"
+                                  : "border-current/30"
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {previewError && (
@@ -1070,6 +1309,51 @@ function BuilderContent() {
                   className="w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[12px] text-[#666666] mb-1">
+                    Max responses
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Unlimited"
+                    value={form.theme.maxResponses ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value ? Number(e.target.value) : null;
+                      handleUpdateTheme({ maxResponses: val });
+                    }}
+                    className="w-full rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] text-[#666666] mb-1">
+                    Close date
+                  </label>
+                  <input
+                    type="date"
+                    value={form.theme.closeDate || ""}
+                    onChange={(e) =>
+                      handleUpdateTheme({ closeDate: e.target.value })
+                    }
+                    className="w-full rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[12px] text-[#666666] mb-1">
+                  Closed form message
+                </label>
+                <input
+                  type="text"
+                  placeholder="This form is no longer accepting responses."
+                  value={form.theme.closedMessage || ""}
+                  onChange={(e) =>
+                    handleUpdateTheme({ closedMessage: e.target.value })
+                  }
+                  className="w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12.5px]"
+                />
+              </div>
               <div className="text-[12px] text-[#666666]">
                 Public URL:{" "}
                 <Link
@@ -1177,16 +1461,10 @@ function BuilderContent() {
             setElementsModalOpen(false);
             return;
           }
-          const nextQ = createDefaultQuestion(payload.type || "multiple_choice");
-          if (payload.variant) nextQ.variant = payload.variant;
-          if (payload.defaultTitle) nextQ.title = payload.defaultTitle;
-          if (payload.defaultDescription) nextQ.description = payload.defaultDescription;
-          if (payload.defaultOptions) nextQ.options = payload.defaultOptions;
-          if (typeof payload.required === "boolean") nextQ.required = payload.required;
-          if (payload.multipleSelection) nextQ.multipleSelection = true;
-          const nextQuestions = [...form.questions, nextQ];
+          const createdQuestions = buildQuestionsFromElement(payload);
+          const nextQuestions = [...form.questions, ...createdQuestions];
           scheduleAutosave({ ...form, questions: nextQuestions });
-          setSelection({ kind: "question", id: nextQ.id });
+          setSelection({ kind: "question", id: createdQuestions[0].id });
           setElementsModalOpen(false);
         }}
         onImportQuestions={(imported) => {
@@ -1202,6 +1480,152 @@ function BuilderContent() {
           router.push(`/builder/${created.id}`);
         }}
       />
+
+      {/* Logic Rules Modal */}
+      <LogicModal
+        open={logicModalOpen}
+        questions={form.questions}
+        initialQuestionId={activeQuestion?.id}
+        onClose={() => setLogicModalOpen(false)}
+        onSave={(updatedQuestions) =>
+          scheduleAutosave({ ...form, questions: updatedQuestions })
+        }
+      />
+
+      {/* Publish Celebration & Unique Public Link Modal */}
+      <AnimatePresence>
+        {publishModalOpen && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#29252B]/60 p-4 backdrop-blur-[2px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Form published"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPublishModalOpen(false);
+            }}
+          >
+            <motion.div
+              initial={
+                reducedMotion
+                  ? false
+                  : { opacity: 0, scale: 0.92, x: 48 }
+              }
+              animate={{ opacity: 1, scale: 1, x: 0 }}
+              exit={
+                reducedMotion
+                  ? undefined
+                  : { opacity: 0, scale: 0.94, x: -32 }
+              }
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+              className="relative w-full max-w-[460px] overflow-hidden rounded-[18px] border border-[#FBCFE8] bg-white shadow-[0_24px_60px_rgba(236,72,153,0.22)]"
+            >
+              {/* Pink Right-to-Left Animated Sweep Banner */}
+              <div className="relative h-[108px] overflow-hidden bg-gradient-to-l from-[#EC4899] via-[#F472B6] to-[#BE185D] px-6 flex items-center justify-between text-white">
+                {!reducedMotion && (
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ x: "100%" }}
+                    animate={{ x: "-100%" }}
+                    transition={{
+                      repeat: Infinity,
+                      duration: 2.6,
+                      ease: "linear",
+                    }}
+                    className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-l from-transparent via-white/35 to-transparent skew-x-[-20deg]"
+                  />
+                )}
+                <div className="relative z-10 flex items-center gap-3">
+                  <motion.span
+                    initial={reducedMotion ? false : { scale: 0.5, rotate: -15 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: "spring", stiffness: 280, damping: 18 }}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30"
+                  >
+                    <Sparkles className="h-5 w-5 text-white" />
+                  </motion.span>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                      Published &amp; Live
+                    </p>
+                    <h2 className="text-[20px] font-semibold leading-tight">
+                      Your form is live!
+                    </h2>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPublishModalOpen(false)}
+                  aria-label="Close publish modal"
+                  className="relative z-10 rounded-lg p-1.5 text-white/80 hover:bg-white/20 hover:text-white transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Unique Public Link Body */}
+              <div className="p-6 space-y-4">
+                <p className="text-[13.5px] leading-relaxed text-[#55525B]">
+                  Anyone with this unique link can open your form and submit
+                  responses right away—no login required.
+                </p>
+
+                <div className="flex items-center gap-2 rounded-[10px] border border-[#F3D0E3] bg-[#FFF5FA] p-1.5 pl-3">
+                  <input
+                    type="text"
+                    readOnly
+                    value={publicUrl}
+                    aria-label="Unique public form link"
+                    onClick={(e) => e.currentTarget.select()}
+                    className="flex-1 min-w-0 bg-transparent text-[12.5px] font-medium text-[#29252B] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(publicUrl);
+                      setPublishCopied(true);
+                      window.setTimeout(() => setPublishCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#DB2777] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#BE185D] transition-colors shrink-0"
+                  >
+                    {publishCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPublishModalOpen(false)}
+                    className="rounded-[8px] px-3.5 py-2 text-[12.5px] font-medium text-[#55525B] hover:bg-[#F5F5F7]"
+                  >
+                    Back to editor
+                  </button>
+                  <Link
+                    href={`/f/${form.slug}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#29252B] transition-colors"
+                  >
+                    <span>Open live form</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { DemoSession } from "@/lib/auth";
 import { BrandKitModal } from "./BrandKitModal";
+import { ThemeModeToggle } from "../ThemeModeToggle";
 
 interface AccountHeaderProps {
   session: DemoSession | null;
@@ -82,8 +83,8 @@ export function AccountHeader({
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
           >
-            <rect x="0" y="2" width="6.5" height="16" rx="3.25" fill="#29252B" />
-            <rect x="9" y="0" width="21" height="20" rx="6" fill="#29252B" />
+            <rect x="0" y="2" width="6.5" height="16" rx="3.25" fill="currentColor" />
+            <rect x="9" y="0" width="21" height="20" rx="6" fill="currentColor" />
           </svg>
         </Link>
 
@@ -229,6 +230,8 @@ export function AccountHeader({
           open={brandKitOpen}
           onClose={() => setBrandKitOpen(false)}
         />
+
+        <ThemeModeToggle />
 
         <button
           type="button"

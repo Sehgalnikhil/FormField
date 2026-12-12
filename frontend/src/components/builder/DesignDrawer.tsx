@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
-import { X } from "lucide-react";
+import React, { useState } from "react";
+import { X, Upload } from "lucide-react";
 import { FormTheme } from "@/lib/api";
+import { MediaGalleryModal } from "./MediaGalleryModal";
 
 interface DesignDrawerProps {
   open: boolean;
@@ -31,6 +32,7 @@ export function DesignDrawer({
   onChange,
   onClose,
 }: DesignDrawerProps) {
+  const [mediaOpen, setMediaOpen] = useState(false);
   if (!open) return null;
 
   return (
@@ -132,19 +134,70 @@ export function DesignDrawer({
           </div>
 
           <div>
-            <label className="block font-medium text-[#666666] mb-1.5">
-              Background image URL (optional)
-            </label>
-            <input
-              type="url"
-              value={theme.backgroundImage || ""}
-              onChange={(e) => onChange({ backgroundImage: e.target.value })}
-              placeholder="https://..."
-              className="w-full rounded-[8px] border border-[#E5E5E5] px-3 py-2 text-[12.5px]"
-            />
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block font-medium text-[#666666]">
+                Background image
+              </label>
+              {theme.backgroundImage && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ backgroundImage: "" })}
+                  className="text-[11px] text-rose-600 hover:underline"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={theme.backgroundImage || ""}
+                onChange={(e) => onChange({ backgroundImage: e.target.value })}
+                placeholder="https://... or upload"
+                className="flex-1 min-w-0 rounded-[8px] border border-[#E5E5E5] px-3 py-2 text-[12.5px]"
+              />
+              <button
+                type="button"
+                onClick={() => setMediaOpen(true)}
+                aria-label="Open media gallery"
+                className="inline-flex items-center gap-1 rounded-[8px] border border-[#E5E5E5] bg-[#F7F7F8] px-2.5 py-2 text-[12px] font-medium text-[#29252B] hover:bg-[#EBEBEF] shrink-0"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload</span>
+              </button>
+            </div>
+            {theme.backgroundImage && (
+              <div className="mt-2.5">
+                <span className="block text-[11.5px] text-[#666666] mb-1">
+                  Background contrast overlay
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(["none", "dark", "light"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onChange({ bgOverlay: mode })}
+                      className={`rounded-[7px] border py-1 text-[11.5px] capitalize ${
+                        (theme.bgOverlay || "none") === mode
+                          ? "border-[#3C323F] bg-[#3C323F] text-white"
+                          : "border-[#E5E5E5] bg-white text-[#29252B]"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      <MediaGalleryModal
+        open={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        onSelect={(url) => onChange({ backgroundImage: url })}
+      />
     </div>
   );
 }

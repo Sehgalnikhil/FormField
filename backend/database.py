@@ -36,6 +36,8 @@ def init_db() -> None:
                 form_id TEXT NOT NULL,
                 answers TEXT NOT NULL,
                 submitted_at TEXT NOT NULL,
+                is_partial INTEGER NOT NULL DEFAULT 0,
+                session_id TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
             );
 
@@ -47,9 +49,29 @@ def init_db() -> None:
                 list_name TEXT NOT NULL DEFAULT 'All contacts',
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS form_events (
+                id TEXT PRIMARY KEY,
+                form_id TEXT NOT NULL,
+                session_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                question_id TEXT NOT NULL DEFAULT '',
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
+            );
             """
         )
         conn.commit()
+        for col_sql in (
+            "ALTER TABLE responses ADD COLUMN is_partial INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE responses ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
+        ):
+            try:
+                conn.execute(col_sql)
+                conn.commit()
+            except sqlite3.OperationalError:
+                pass
         seed_if_empty(conn)
     finally:
         conn.close()

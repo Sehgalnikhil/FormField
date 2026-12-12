@@ -12,6 +12,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { DemoSession } from "@/lib/auth";
+import { ThemeModeToggle } from "../ThemeModeToggle";
 
 export type BuilderTopTab = "content" | "workflow" | "connect";
 
@@ -25,6 +26,7 @@ interface BuilderHeaderProps {
   saving: boolean;
   savedAt: string | null;
   onPublishToggle: () => void;
+  onShareClick?: () => void;
   onOpenComingSoon: (label: string) => void;
   session: DemoSession | null;
 }
@@ -39,6 +41,7 @@ export function BuilderHeader({
   saving,
   savedAt,
   onPublishToggle,
+  onShareClick,
   onOpenComingSoon,
   session,
 }: BuilderHeaderProps) {
@@ -116,15 +119,27 @@ export function BuilderHeader({
 
       {/* Right: Publish / Open + View plans (dark teal) + Help + Avatar */}
       <div className="flex items-center gap-2 shrink-0">
-        <Link
-          href={`/f/${slug}`}
-          target="_blank"
-          title="Open live respondent form"
-          className="hidden sm:inline-flex items-center gap-1 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 py-1 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
-        >
-          <ExternalLink className="h-3 w-3" />
-          <span>Share</span>
-        </Link>
+        {onShareClick ? (
+          <button
+            type="button"
+            onClick={onShareClick}
+            title="Share unique form link"
+            className="hidden sm:inline-flex items-center gap-1 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 py-1 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span>Share</span>
+          </button>
+        ) : (
+          <Link
+            href={`/f/${slug}`}
+            target="_blank"
+            title="Open live respondent form"
+            className="hidden sm:inline-flex items-center gap-1 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 py-1 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" />
+            <span>Share</span>
+          </Link>
+        )}
 
         <button
           type="button"
@@ -146,6 +161,8 @@ export function BuilderHeader({
         >
           View plans
         </button>
+
+        <ThemeModeToggle />
 
         <button
           type="button"

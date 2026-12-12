@@ -7,6 +7,22 @@ import {
   Star,
   ToggleLeft,
   Calendar,
+  User,
+  Phone,
+  MapPin,
+  Globe,
+  Layers,
+  Grid3X3,
+  Gauge,
+  SlidersHorizontal,
+  PenTool,
+  Upload,
+  Clock,
+  CreditCard,
+  ChevronDownSquare,
+  ListOrdered,
+  Image as ImageIcon,
+  Scale,
 } from "lucide-react";
 import { QuestionItem, QuestionType } from "@/lib/api";
 
@@ -43,8 +59,8 @@ export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
   {
     type: "email",
     label: "Email",
-    badgeBg: "#E5F4F2",
-    badgeColor: "#0F766E",
+    badgeBg: "#FCE7F3",
+    badgeColor: "#BE185D",
     Icon: Mail,
   },
   {
@@ -77,7 +93,58 @@ export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
   },
 ];
 
-export function getQuestionTypeMeta(type: QuestionType): QuestionTypeMeta {
+export function getQuestionTypeMeta(
+  type: QuestionType,
+  variant?: string
+): QuestionTypeMeta {
+  if (variant === "contact_info") {
+    return { type, label: "Contact Info", badgeBg: "#FCE7F3", badgeColor: "#BE185D", Icon: User };
+  }
+  if (variant === "phone") {
+    return { type, label: "Phone Number", badgeBg: "#FCE7F3", badgeColor: "#BE185D", Icon: Phone };
+  }
+  if (variant === "address") {
+    return { type, label: "Address", badgeBg: "#FCE7F3", badgeColor: "#BE185D", Icon: MapPin };
+  }
+  if (variant === "website") {
+    return { type, label: "Website", badgeBg: "#FCE7F3", badgeColor: "#BE185D", Icon: Globe };
+  }
+  if (variant === "question_group") {
+    return { type, label: "Question Group", badgeBg: "#F1F1F3", badgeColor: "#555555", Icon: Layers };
+  }
+  if (variant === "matrix") {
+    return { type, label: "Matrix", badgeBg: "#E6F4EE", badgeColor: "#137A63", Icon: Grid3X3 };
+  }
+  if (variant === "nps") {
+    return { type, label: "NPS", badgeBg: "#E6F4EE", badgeColor: "#137A63", Icon: Gauge };
+  }
+  if (variant === "opinion_scale") {
+    return { type, label: "Opinion Scale", badgeBg: "#E6F4EE", badgeColor: "#137A63", Icon: SlidersHorizontal };
+  }
+  if (variant === "ranking") {
+    return { type, label: "Ranking", badgeBg: "#E6F4EE", badgeColor: "#137A63", Icon: ListOrdered };
+  }
+  if (variant === "dropdown") {
+    return { type, label: "Dropdown", badgeBg: "#F3EAFB", badgeColor: "#7C3AED", Icon: ChevronDownSquare };
+  }
+  if (variant === "picture_choice") {
+    return { type, label: "Picture Choice", badgeBg: "#F3EAFB", badgeColor: "#7C3AED", Icon: ImageIcon };
+  }
+  if (variant === "legal") {
+    return { type, label: "Legal", badgeBg: "#F3EAFB", badgeColor: "#7C3AED", Icon: Scale };
+  }
+  if (variant === "signature") {
+    return { type, label: "Signature", badgeBg: "#FEF3C7", badgeColor: "#B45309", Icon: PenTool };
+  }
+  if (variant === "file_upload") {
+    return { type, label: "File Upload", badgeBg: "#FEF3C7", badgeColor: "#B45309", Icon: Upload };
+  }
+  if (variant === "scheduler") {
+    return { type, label: "Scheduler", badgeBg: "#FEF3C7", badgeColor: "#B45309", Icon: Clock };
+  }
+  if (variant === "payment") {
+    return { type, label: "Payment", badgeBg: "#FEF3C7", badgeColor: "#B45309", Icon: CreditCard };
+  }
   return (
     QUESTION_TYPE_LIST.find((t) => t.type === type) || QUESTION_TYPE_LIST[0]
   );

@@ -178,9 +178,9 @@ export function AIAssistantPanel({
           <button
             type="button"
             onClick={() =>
-              setPrompt("Build a lead generation form for my business, FitCo")
+              sendMessage("Build a lead generation form for my business, FitCo")
             }
-            className="mt-4 rounded-[8px] border border-[#E5E5E5] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#29252B] transition-colors hover:bg-[#F6F6F6]"
+            className="mt-4 rounded-[8px] border border-[#E2E1E6] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#29252B] shadow-2xs transition-colors hover:border-[#CBB4EA] hover:bg-[#FBF8FE]"
           >
             Help me get started
           </button>

@@ -19,6 +19,125 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Admin Workspace & Builder Dark Mode */
+html.dark body {
+  background-color: #151218;
+  color: #f3f1f5;
+}
+
+html.dark .bg-white {
+  background-color: #1c1820 !important;
+  color: #f3f1f5;
+}
+
+html.dark .bg-\[\#F6F6F6\],
+html.dark .bg-\[\#FAFAFA\],
+html.dark .bg-\[\#FAFAFB\],
+html.dark .bg-\[\#FAFAFC\],
+html.dark .bg-\[\#F7F7F8\],
+html.dark .bg-\[\#FAF9FB\] {
+  background-color: #231e28 !important;
+}
+
+html.dark .bg-\[\#EBEBEB\],
+html.dark .bg-\[\#F3F3F5\],
+html.dark .bg-\[\#F3F3F3\],
+html.dark .bg-\[\#F3F2F5\],
+html.dark .bg-\[\#F5F5F7\],
+html.dark .bg-\[\#EFEFEF\] {
+  background-color: #2e2734 !important;
+  color: #f3f1f5 !important;
+}
+
+/* Teal / Live Banner & Pills in Dark Mode */
+html.dark .bg-\[\#EFF8F7\],
+html.dark .bg-\[\#E5F4F2\],
+html.dark .bg-\[\#E6F4EE\] {
+  background-color: #152b29 !important;
+}
+
+html.dark .border-\[\#C6E3DF\] {
+  border-color: #244a46 !important;
+}
+
+html.dark .text-\[\#1F7A70\],
+html.dark .text-\[\#137A63\],
+html.dark .text-\[\#4F6865\],
+html.dark .text-\[\#556B68\] {
+  color: #6ee7d8 !important;
+}
+
+/* Lavender / AI Accents in Dark Mode */
+html.dark .bg-\[\#F3EAFB\],
+html.dark .bg-\[\#F4EDFC\],
+html.dark .bg-\[\#F5EEFD\] {
+  background-color: #2c203d !important;
+}
+
+html.dark .border-\[\#E6DAF5\],
+html.dark .border-\[\#F2ECF9\],
+html.dark .border-\[\#E7D8FA\],
+html.dark .border-\[\#DFD8EA\] {
+  border-color: #3f3154 !important;
+}
+
+/* Active Tab Underline */
+html.dark .bg-\[\#29252B\] {
+  background-color: #c084fc !important;
+}
+
+/* Text Colors */
+html.dark .text-\[\#29252B\],
+html.dark .text-\[\#2A222B\] {
+  color: #f3f1f5 !important;
+}
+
+html.dark .text-\[\#666666\],
+html.dark .text-\[\#66636A\],
+html.dark .text-\[\#6B6670\],
+html.dark .text-\[\#7A7580\],
+html.dark .text-\[\#55525B\],
+html.dark .text-\[\#555555\],
+html.dark .text-\[\#5E5460\],
+html.dark .text-\[\#888888\],
+html.dark .text-\[\#8E8A94\] {
+  color: #aba3b5 !important;
+}
+
+/* Borders */
+html.dark .border-\[\#E5E5E5\],
+html.dark .border-\[\#EAEAEF\],
+html.dark .border-\[\#EFEFEF\],
+html.dark .border-\[\#EFEFF1\],
+html.dark .border-\[\#E5E5E7\],
+html.dark .border-\[\#ECECEC\],
+html.dark .border-\[\#E2E1E6\],
+html.dark .border-\[\#DCDCE0\] {
+  border-color: #342c3b !important;
+}
+
+/* Hover States */
+html.dark .hover\:bg-\[\#F6F6F6\]:hover,
+html.dark .hover\:bg-\[\#F8F8F8\]:hover,
+html.dark .hover\:bg-\[\#F3F3F3\]:hover,
+html.dark .hover\:bg-\[\#F5F5F7\]:hover,
+html.dark .hover\:bg-\[\#EFEFEF\]:hover,
+html.dark .hover\:bg-\[\#EBEBEB\]:hover {
+  background-color: #352d3c !important;
+}
+
+/* Inputs & Selects */
+html.dark input:not([type="color"]),
+html.dark select,
+html.dark textarea {
+  color: #f3f1f5;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #837b8d;
+}
+
 body {
   background-color: var(--tf-light);
   color: var(--tf-dark);
