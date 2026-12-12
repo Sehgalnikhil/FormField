@@ -1,0 +1,11 @@
+.env
+.env.local
+backend/.env
+frontend/.env.local
+backend/*.db
+node_modules/
+.next/
+.venv/
+__pycache__/
+.DS_Store
+homepage-audit/

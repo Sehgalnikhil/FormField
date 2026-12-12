@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --tf-dark: #2a222b;
+  --tf-dark-elevated: #352b37;
+  --tf-light: #faf9fb;
+  --tf-white: #ffffff;
+  --tf-lavender: #c8a8e9;
+  --tf-purple: #8f43ee;
+  --tf-lime: #d9f959;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", Arial, sans-serif;
+  --font-serif: var(--font-serif), "Newsreader", Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--tf-light);
+  color: var(--tf-dark);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display-serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+@keyframes marquee-left {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes marquee-right {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.animate-marquee-left {
+  animation: marquee-left 36s linear infinite;
+}
+
+.animate-marquee-right {
+  animation: marquee-right 36s linear infinite;
+}
+
+.marquee-wrapper:hover .animate-marquee-left,
+.marquee-wrapper:hover .animate-marquee-right {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee-left,
+  .animate-marquee-right {
+    animation: none;
+  }
+}

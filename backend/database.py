@@ -1,0 +1,253 @@
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List
+
+DB_PATH = Path(__file__).parent / "typeform_clone.db"
+
+
+def get_connection() -> sqlite3.Connection:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
+def init_db() -> None:
+    conn = get_connection()
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS forms (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                slug TEXT NOT NULL UNIQUE,
+                theme TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft',
+                questions TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS responses (
+                id TEXT PRIMARY KEY,
+                form_id TEXT NOT NULL,
+                answers TEXT NOT NULL,
+                submitted_at TEXT NOT NULL,
+                FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS contacts (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                source TEXT NOT NULL DEFAULT 'manual',
+                list_name TEXT NOT NULL DEFAULT 'All contacts',
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+        conn.commit()
+        seed_if_empty(conn)
+    finally:
+        conn.close()
+
+
+def seed_if_empty(conn: sqlite3.Connection) -> None:
+    count = conn.execute("SELECT COUNT(*) FROM forms").fetchone()[0]
+    if count > 0:
+        return
+
+    now = datetime.now(timezone.utc).isoformat()
+    sample_forms: List[Dict[str, Any]] = [
+        {
+            "id": "form-fitco-lead-gen",
+            "title": "FitCo Lead Generation",
+            "description": "Discover the right training program and book your first HIIT session.",
+            "slug": "fitco-lead-gen",
+            "theme": {
+                "background": "#5E4F0E",
+                "textColor": "#FAF9FB",
+                "accentColor": "#D9F959",
+                "buttonTextColor": "#2A222B",
+            },
+            "status": "published",
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "multiple_choice",
+                    "title": "Are you most interested in...",
+                    "description": "Select the training focus that matches your goals.",
+                    "required": True,
+                    "options": ["Yoga", "Strength", "HIIT"],
+                },
+                {
+                    "id": "q2",
+                    "type": "multiple_choice",
+                    "title": "Try similar HIIT classes:",
+                    "description": "Pick a class format to reserve your complimentary pass.",
+                    "required": True,
+                    "options": ["Power Hour", "Total Tone", "Cardio Kicks"],
+                },
+                {
+                    "id": "q3",
+                    "type": "short_text",
+                    "title": "What's your full name?",
+                    "description": "We'll use this on your studio check-in pass.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q4",
+                    "type": "email",
+                    "title": "Where should we send your class confirmation?",
+                    "description": "No spam—just your booking details and calendar invite.",
+                    "required": True,
+                    "options": [],
+                },
+            ],
+        },
+        {
+            "id": "form-product-feedback",
+            "title": "Quarterly Subscription Feedback",
+            "description": "Help us understand how our current subscription offerings fit your team.",
+            "slug": "product-feedback",
+            "theme": {
+                "background": "#2A222B",
+                "textColor": "#FAF9FB",
+                "accentColor": "#9B51E0",
+                "buttonTextColor": "#FAF9FB",
+            },
+            "status": "published",
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "multiple_choice",
+                    "title": "How do you feel about our current subscription offerings?",
+                    "description": "Your honest feedback shapes our upcoming plans.",
+                    "required": True,
+                    "options": ["Positive", "Neutral", "Mixed", "Negative"],
+                },
+                {
+                    "id": "q2",
+                    "type": "yes_no",
+                    "title": "Would you be interested in a quarterly subscription model?",
+                    "description": "Quarterly billing includes flexible seat adjustments.",
+                    "required": True,
+                    "options": ["Yes", "No"],
+                },
+                {
+                    "id": "q3",
+                    "type": "rating",
+                    "title": "How likely are you to recommend our platform to a colleague?",
+                    "description": "1 = Not likely at all, 5 = Extremely likely",
+                    "required": True,
+                    "options": ["1", "2", "3", "4", "5"],
+                },
+            ],
+        },
+        {
+            "id": "form-customer-onboarding",
+            "title": "Customer Onboarding Check-In",
+            "description": "Activate your workspace and personalize your first workflow.",
+            "slug": "customer-onboarding",
+            "theme": {
+                "background": "#1F1A24",
+                "textColor": "#FAF9FB",
+                "accentColor": "#C8A8E9",
+                "buttonTextColor": "#2A222B",
+            },
+            "status": "published",
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "multiple_choice",
+                    "title": "What is your primary goal with forms & workflows?",
+                    "description": "We'll tailor your starter templates accordingly.",
+                    "required": True,
+                    "options": [
+                        "Lead generation",
+                        "Customer onboarding",
+                        "Product feedback",
+                        "Event registration",
+                    ],
+                },
+                {
+                    "id": "q2",
+                    "type": "short_text",
+                    "title": "Which CRM or marketing tool does your team use?",
+                    "description": "e.g., HubSpot, Klaviyo, Slack, Zapier",
+                    "required": False,
+                    "options": [],
+                },
+            ],
+        },
+    ]
+
+    for f in sample_forms:
+        conn.execute(
+            """
+            INSERT INTO forms (id, title, description, slug, theme, status, questions, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f["id"],
+                f["title"],
+                f["description"],
+                f["slug"],
+                json.dumps(f["theme"]),
+                f["status"],
+                json.dumps(f["questions"]),
+                now,
+                now,
+            ),
+        )
+
+    sample_responses = [
+        (
+            "resp-1",
+            "form-fitco-lead-gen",
+            json.dumps(
+                {
+                    "q1": "HIIT",
+                    "q2": "Power Hour",
+                    "q3": "Robin Smith",
+                    "q4": "robin@example.com",
+                }
+            ),
+            now,
+        ),
+        (
+            "resp-2",
+            "form-fitco-lead-gen",
+            json.dumps(
+                {
+                    "q1": "Strength",
+                    "q2": "Total Tone",
+                    "q3": "Alex Rivera",
+                    "q4": "alex@example.com",
+                }
+            ),
+            now,
+        ),
+        (
+            "resp-3",
+            "form-product-feedback",
+            json.dumps({"q1": "Positive", "q2": "Yes", "q3": "5"}),
+            now,
+        ),
+        (
+            "resp-4",
+            "form-product-feedback",
+            json.dumps({"q1": "Mixed", "q2": "Yes", "q3": "4"}),
+            now,
+        ),
+    ]
+    for r in sample_responses:
+        conn.execute(
+            "INSERT INTO responses (id, form_id, answers, submitted_at) VALUES (?, ?, ?, ?)",
+            r,
+        )
+    conn.commit()

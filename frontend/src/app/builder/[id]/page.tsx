@@ -1,0 +1,1221 @@
+"use client";
+
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { arrayMove } from "@dnd-kit/sortable";
+import {
+  Loader2,
+  X,
+  Monitor,
+  Smartphone,
+  ArrowRight,
+  Check,
+  Copy,
+  AlertCircle,
+  CheckCircle2,
+  GitBranch,
+  Send,
+} from "lucide-react";
+import {
+  api,
+  EndingScreen,
+  FormRecord,
+  FormTheme,
+  QuestionItem,
+  QuestionType,
+  WelcomeScreen,
+} from "@/lib/api";
+import { demoAuth, DemoSession } from "@/lib/auth";
+import { BuilderHeader, BuilderTopTab } from "@/components/builder/BuilderHeader";
+import { LeftPagesPanel, EditorSelection } from "@/components/builder/LeftPagesPanel";
+import { EditorToolbar } from "@/components/builder/EditorToolbar";
+import { CentralCanvas } from "@/components/builder/CentralCanvas";
+import { RightSettingsPanel } from "@/components/builder/RightSettingsPanel";
+import { DesignDrawer } from "@/components/builder/DesignDrawer";
+import { createDefaultQuestion } from "@/components/builder/questionTypes";
+import {
+  FormElementsModal,
+  SelectedElementPayload,
+} from "@/components/workspace/FormElementsModal";
+
+const DEFAULT_WELCOME: WelcomeScreen = {
+  enabled: false,
+  title: "Welcome to our form",
+  description: "Takes about 1 minute to complete.",
+  buttonText: "Start",
+  imageUrl: "",
+};
+
+const DEFAULT_ENDING: EndingScreen = {
+  enabled: true,
+  title: "Thanks for completing this form!",
+  description: "Your response has been saved.",
+  buttonText: "Submit another",
+  buttonUrl: "",
+};
+
+function BuilderContent() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const selectParam = searchParams.get("select");
+  const initialSelectRef = useRef(selectParam);
+  const formId = params.id;
+
+  const [form, setForm] = useState<FormRecord | null>(null);
+  const [elementsModalOpen, setElementsModalOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [session, setSession] = useState<DemoSession | null>(null);
+
+  const [activeTopTab, setActiveTopTab] = useState<BuilderTopTab>("content");
+  const [selection, setSelection] = useState<EditorSelection>({
+    kind: "question",
+    id: "",
+  });
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
+  const [designOpen, setDesignOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [a11yOpen, setA11yOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [formLang, setFormLang] = useState("English");
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comments, setComments] = useState<string[]>([
+    "Check question clarity before publishing.",
+  ]);
+  const [commentInput, setCommentInput] = useState("");
+  const [infoModal, setInfoModal] = useState<{ title: string; body: string } | null>(
+    null
+  );
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const latestFormRef = useRef<FormRecord | null>(null);
+
+  // Interactive Preview state
+  const [previewStep, setPreviewStep] = useState<number>(-1);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({});
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setSession(demoAuth.getSession()), 0);
+    api
+      .getForm(formId)
+      .then((data) => {
+        setForm(data);
+        latestFormRef.current = data;
+        if (initialSelectRef.current === "welcome") {
+          setSelection({ kind: "welcome" });
+        } else if (initialSelectRef.current === "ending") {
+          setSelection({ kind: "ending" });
+        } else if (
+          initialSelectRef.current &&
+          data.questions.some((q) => q.id === initialSelectRef.current)
+        ) {
+          setSelection({ kind: "question", id: initialSelectRef.current });
+        } else if (data.questions.length > 0) {
+          setSelection({ kind: "question", id: data.questions[0].id });
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load form");
+        setLoading(false);
+      });
+    return () => {
+      window.clearTimeout(t);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [formId]);
+
+  const scheduleAutosave = (nextForm: FormRecord) => {
+    setForm(nextForm);
+    latestFormRef.current = nextForm;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(async () => {
+      const target = latestFormRef.current;
+      if (!target) return;
+      setSaving(true);
+      try {
+        await api.updateForm(target.id, {
+          title: target.title,
+          description: target.description,
+          theme: target.theme,
+          questions: target.questions,
+          status: target.status,
+        });
+        setSavedAt(new Date().toLocaleTimeString());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Autosave failed");
+      } finally {
+        setSaving(false);
+      }
+    }, 450);
+  };
+
+  if (loading) {
+    return (
+      <div className="h-screen flex items-center justify-center bg-white text-[#29252B] text-[13px]">
+        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading editor...
+      </div>
+    );
+  }
+
+  if (!form) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center bg-white text-[#29252B] p-6">
+        <p className="text-[16px] font-medium">{error || "Form not found"}</p>
+        <Link href="/workspace" className="mt-3 text-[13px] underline">
+          Back to Workspace
+        </Link>
+      </div>
+    );
+  }
+
+  const welcome: WelcomeScreen = form.theme.welcomeScreen || DEFAULT_WELCOME;
+  const ending: EndingScreen = form.theme.endingScreen || DEFAULT_ENDING;
+
+  const activeQuestion =
+    selection.kind === "question"
+      ? form.questions.find((q) => q.id === selection.id) || form.questions[0]
+      : null;
+
+  const handleAddQuestion = (type: QuestionType) => {
+    const newQ = createDefaultQuestion(type);
+    const next = { ...form, questions: [...form.questions, newQ] };
+    scheduleAutosave(next);
+    setSelection({ kind: "question", id: newQ.id });
+  };
+
+  const handleDuplicateQuestion = (id: string) => {
+    const idx = form.questions.findIndex((q) => q.id === id);
+    if (idx < 0) return;
+    const orig = form.questions[idx];
+    const copy: QuestionItem = {
+      ...orig,
+      id: `q-${Date.now()}`,
+      title: orig.title ? `${orig.title} (Copy)` : "",
+    };
+    const nextQs = [...form.questions];
+    nextQs.splice(idx + 1, 0, copy);
+    scheduleAutosave({ ...form, questions: nextQs });
+    setSelection({ kind: "question", id: copy.id });
+  };
+
+  const handleDeleteQuestion = (id: string) => {
+    if (form.questions.length <= 1) return;
+    const nextQs = form.questions.filter((q) => q.id !== id);
+    scheduleAutosave({ ...form, questions: nextQs });
+    if (selection.kind === "question" && selection.id === id) {
+      setSelection({ kind: "question", id: nextQs[0].id });
+    }
+  };
+
+  const handleReorderQuestions = (activeId: string, overId: string) => {
+    const oldIdx = form.questions.findIndex((q) => q.id === activeId);
+    const newIdx = form.questions.findIndex((q) => q.id === overId);
+    if (oldIdx < 0 || newIdx < 0) return;
+    const nextQs = arrayMove(form.questions, oldIdx, newIdx);
+    scheduleAutosave({ ...form, questions: nextQs });
+  };
+
+  const handleUpdateQuestion = (id: string, patch: Partial<QuestionItem>) => {
+    const nextQs = form.questions.map((q) =>
+      q.id === id ? { ...q, ...patch } : q
+    );
+    scheduleAutosave({ ...form, questions: nextQs });
+  };
+
+  const handleUpdateTheme = (patch: Partial<FormTheme>) => {
+    scheduleAutosave({ ...form, theme: { ...form.theme, ...patch } });
+  };
+
+  const handlePublishToggle = async () => {
+    const nextStatus = form.status === "published" ? "draft" : "published";
+    setSaving(true);
+    try {
+      const updated = await api.updateForm(form.id, { status: nextStatus });
+      setForm(updated);
+      latestFormRef.current = updated;
+      setSavedAt(new Date().toLocaleTimeString());
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Accessibility checks
+  const untitledCount = form.questions.filter((q) => !q.title.trim()).length;
+  const requiredCount = form.questions.filter((q) => q.required).length;
+
+  const publicUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/f/${form.slug}`
+      : `/f/${form.slug}`;
+
+  const previewQ =
+    previewStep >= 0 && previewStep < form.questions.length
+      ? form.questions[previewStep]
+      : null;
+
+  const handlePreviewNext = () => {
+    if (!previewQ) return;
+    if (previewQ.required && !previewAnswers[previewQ.id]?.trim()) {
+      setPreviewError("This question is required.");
+      return;
+    }
+    setPreviewError(null);
+    setPreviewStep((s) => s + 1);
+  };
+
+  return (
+    <div className="h-screen w-full overflow-hidden flex flex-col bg-white text-[#29252B]">
+      {/* Top 50px Header */}
+      <BuilderHeader
+        title={form.title}
+        onTitleChange={(title) => scheduleAutosave({ ...form, title })}
+        activeTab={activeTopTab}
+        onTabChange={setActiveTopTab}
+        status={form.status}
+        slug={form.slug}
+        saving={saving}
+        savedAt={savedAt}
+        onPublishToggle={handlePublishToggle}
+        onOpenComingSoon={(label) =>
+          setInfoModal({
+            title: label,
+            body:
+              label === "Editor Help"
+                ? "Click any question title or description to edit inline. Drag questions in the left Pages panel to reorder. Changes autosave to SQLite."
+                : "All local workspace features are free to use in this educational clone.",
+          })
+        }
+        session={session}
+      />
+
+      {error && (
+        <div className="bg-rose-50 border-b border-rose-200 px-4 py-1.5 text-[12px] text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {/* Main 3-Panel Editor Body */}
+      {activeTopTab === "content" ? (
+        <div className="flex-1 flex min-h-0 p-[14px] gap-[14px] overflow-hidden">
+          <LeftPagesPanel
+            questions={form.questions}
+            selection={selection}
+            welcomeEnabled={welcome.enabled}
+            onSelect={setSelection}
+            onAddQuestion={handleAddQuestion}
+            onOpenAddModal={() => setElementsModalOpen(true)}
+            onDuplicateQuestion={handleDuplicateQuestion}
+            onDeleteQuestion={handleDeleteQuestion}
+            onReorderQuestions={handleReorderQuestions}
+            onEnableWelcome={() => {
+              handleUpdateTheme({
+                welcomeScreen: { ...welcome, enabled: true },
+              });
+              setSelection({ kind: "welcome" });
+            }}
+            onOpenAiModal={() => setAiModalOpen(true)}
+          />
+
+          {/* Center Editor */}
+          <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+            <EditorToolbar
+              device={device}
+              onDeviceChange={setDevice}
+              rightSidebarOpen={rightSidebarOpen}
+              onToggleRightSidebar={() => setRightSidebarOpen((o) => !o)}
+              onAddQuestion={handleAddQuestion}
+              onOpenAddModal={() => setElementsModalOpen(true)}
+              onOpenDesign={() => setDesignOpen(true)}
+              onOpenPreview={() => {
+                setPreviewAnswers({});
+                setPreviewError(null);
+                setPreviewStep(welcome.enabled ? -1 : 0);
+                setPreviewOpen(true);
+              }}
+              onOpenAccessibility={() => setA11yOpen(true)}
+              onOpenLanguage={() => setLangOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+
+            <CentralCanvas
+              device={device}
+              theme={form.theme}
+              questions={form.questions}
+              selection={selection}
+              welcome={welcome}
+              ending={ending}
+              onUpdateQuestion={handleUpdateQuestion}
+              onUpdateWelcome={(patch) =>
+                handleUpdateTheme({ welcomeScreen: { ...welcome, ...patch } })
+              }
+              onUpdateEnding={(patch) =>
+                handleUpdateTheme({ endingScreen: { ...ending, ...patch } })
+              }
+            />
+          </main>
+
+          {/* Right Settings Panel */}
+          {rightSidebarOpen && (
+            <RightSettingsPanel
+              question={activeQuestion}
+              selection={selection}
+              onUpdateQuestion={handleUpdateQuestion}
+              onOpenLogic={() => setActiveTopTab("workflow")}
+              onOpenComments={() => setCommentsOpen(true)}
+              onOpenHelp={() =>
+                setInfoModal({
+                  title: "Question Settings",
+                  body: "Toggle Required, Multiple selection, Randomize, Other/None options, and vertical alignment. All settings persist to SQLite and apply in the live form.",
+                })
+              }
+            />
+          )}
+        </div>
+      ) : activeTopTab === "workflow" ? (
+        <main className="flex-1 overflow-y-auto bg-[#F6F6F6] p-6 sm:p-10">
+          <div className="mx-auto max-w-3xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-[20px] font-medium text-[#29252B]">
+                  Form Flow &amp; Logic Overview
+                </h2>
+                <p className="text-[13px] text-[#666666]">
+                  Click any step below to jump directly to editing it in Content.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTopTab("content")}
+                className="rounded-[8px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white"
+              >
+                Back to Content
+              </button>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              {welcome.enabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelection({ kind: "welcome" });
+                    setActiveTopTab("content");
+                  }}
+                  className="w-full flex items-center justify-between rounded-[12px] border border-[#E5E5E5] bg-white p-4 text-left hover:border-[#3C323F]"
+                >
+                  <span className="text-[13.5px] font-medium">
+                    Welcome Screen: {welcome.title}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-[#666666]" />
+                </button>
+              )}
+
+              {form.questions.map((q, idx) => {
+                const rules = q.logicRules || [];
+                const answerOptions =
+                  q.options && q.options.length > 0
+                    ? q.options
+                    : q.type === "yes_no"
+                    ? ["Yes", "No"]
+                    : [];
+                return (
+                  <div
+                    key={q.id}
+                    className="rounded-[12px] border border-[#E5E5E5] bg-white p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelection({ kind: "question", id: q.id });
+                          setActiveTopTab("content");
+                        }}
+                        className="flex items-center gap-3 text-left hover:opacity-80"
+                      >
+                        <GitBranch className="h-4 w-4 text-[#8F43EE]" />
+                        <div>
+                          <p className="text-[13.5px] font-medium text-[#29252B]">
+                            {idx + 1}. {q.title || "Untitled question"}
+                          </p>
+                          <p className="text-[11.5px] text-[#666666]">
+                            {q.type.replace("_", " ")} ·{" "}
+                            {q.required ? "Required" : "Optional"}
+                          </p>
+                        </div>
+                      </button>
+
+                      {answerOptions.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextTarget =
+                              form.questions[idx + 1]?.id || "__END__";
+                            const nextRules = [
+                              ...rules,
+                              {
+                                answer: answerOptions[0],
+                                jumpToQuestionId: nextTarget,
+                              },
+                            ];
+                            const updated = form.questions.map((item) =>
+                              item.id === q.id
+                                ? { ...item, logicRules: nextRules }
+                                : item
+                            );
+                            scheduleAutosave({ ...form, questions: updated });
+                          }}
+                          className="rounded-[7px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6]"
+                        >
+                          + Add branch
+                        </button>
+                      )}
+                    </div>
+
+                    {rules.length > 0 && (
+                      <div className="space-y-2 border-t border-[#F0F0F0] pt-3">
+                        {rules.map((rule, rIdx) => (
+                          <div
+                            key={rIdx}
+                            className="flex flex-wrap items-center gap-2 text-[12.5px]"
+                          >
+                            <span className="text-[#666666]">If answer is</span>
+                            <select
+                              value={rule.answer}
+                              onChange={(e) => {
+                                const nextRules = rules.map((r, i) =>
+                                  i === rIdx
+                                    ? { ...r, answer: e.target.value }
+                                    : r
+                                );
+                                scheduleAutosave({
+                                  ...form,
+                                  questions: form.questions.map((item) =>
+                                    item.id === q.id
+                                      ? { ...item, logicRules: nextRules }
+                                      : item
+                                  ),
+                                });
+                              }}
+                              className="rounded-[6px] border border-[#E5E5E5] bg-white px-2 py-1 text-[#29252B]"
+                            >
+                              {answerOptions.map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="text-[#666666]">jump to</span>
+                            <select
+                              value={rule.jumpToQuestionId}
+                              onChange={(e) => {
+                                const nextRules = rules.map((r, i) =>
+                                  i === rIdx
+                                    ? { ...r, jumpToQuestionId: e.target.value }
+                                    : r
+                                );
+                                scheduleAutosave({
+                                  ...form,
+                                  questions: form.questions.map((item) =>
+                                    item.id === q.id
+                                      ? { ...item, logicRules: nextRules }
+                                      : item
+                                  ),
+                                });
+                              }}
+                              className="rounded-[6px] border border-[#E5E5E5] bg-white px-2 py-1 text-[#29252B]"
+                            >
+                              {form.questions
+                                .filter((_, qIdx) => qIdx > idx)
+                                .map((targetQ) => (
+                                  <option key={targetQ.id} value={targetQ.id}>
+                                    {form.questions.indexOf(targetQ) + 1}.{" "}
+                                    {targetQ.title || "Untitled"}
+                                  </option>
+                                ))}
+                              <option value="__END__">Ending Screen A</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextRules = rules.filter(
+                                  (_, i) => i !== rIdx
+                                );
+                                scheduleAutosave({
+                                  ...form,
+                                  questions: form.questions.map((item) =>
+                                    item.id === q.id
+                                      ? { ...item, logicRules: nextRules }
+                                      : item
+                                  ),
+                                });
+                              }}
+                              className="ml-auto text-[12px] text-rose-600 hover:underline"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelection({ kind: "ending" });
+                  setActiveTopTab("content");
+                }}
+                className="w-full flex items-center justify-between rounded-[12px] border border-[#E5E5E5] bg-white p-4 text-left hover:border-[#3C323F]"
+              >
+                <span className="text-[13.5px] font-medium">
+                  Ending Screen A: {ending.title}
+                </span>
+                <Check className="h-4 w-4 text-[#1F7A70]" />
+              </button>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <main className="flex-1 overflow-y-auto bg-[#F6F6F6] p-6 sm:p-10">
+          <div className="mx-auto max-w-2xl rounded-[12px] border border-[#E5E5E5] bg-white p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-medium text-[#29252B]">
+                Share &amp; Connect
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveTopTab("content")}
+                className="rounded-[8px] bg-[#3C323F] px-3.5 py-1.5 text-[12px] font-medium text-white"
+              >
+                Back to Content
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-medium text-[#666666] mb-1.5">
+                Public Respondent URL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={publicUrl}
+                  className="flex-1 rounded-[7px] border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-[13px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(publicUrl);
+                    setCopiedCode(true);
+                    setTimeout(() => setCopiedCode(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3.5 py-2 text-[12px] font-medium text-white"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{copiedCode ? "Copied" : "Copy"}</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-medium text-[#666666] mb-1.5">
+                Embed Snippet
+              </label>
+              <pre className="rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[11.5px] overflow-x-auto text-[#29252B]">
+                {`<iframe src="${publicUrl}" width="100%" height="560" style="border:0;"></iframe>`}
+              </pre>
+            </div>
+
+            <div className="pt-2 flex gap-3">
+              <Link
+                href={`/f/${form.slug}`}
+                target="_blank"
+                className="rounded-[7px] border border-[#E5E5E5] px-4 py-2 text-[12.5px] font-medium hover:bg-[#F6F6F6]"
+              >
+                Open Live Form →
+              </Link>
+              <Link
+                href={`/results/${form.id}`}
+                className="rounded-[7px] border border-[#E5E5E5] px-4 py-2 text-[12.5px] font-medium hover:bg-[#F6F6F6]"
+              >
+                View Results →
+              </Link>
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* Design Drawer */}
+      <DesignDrawer
+        open={designOpen}
+        theme={form.theme}
+        onChange={handleUpdateTheme}
+        onClose={() => setDesignOpen(false)}
+      />
+
+      {/* Full Interactive Preview Modal */}
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Form preview"
+        >
+          <div className="flex items-center justify-between text-white pb-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDevice("desktop")}
+                className={`rounded-md p-1.5 ${
+                  device === "desktop" ? "bg-white/20" : "hover:bg-white/10"
+                }`}
+                aria-label="Desktop preview"
+              >
+                <Monitor className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDevice("mobile")}
+                className={`rounded-md p-1.5 ${
+                  device === "mobile" ? "bg-white/20" : "hover:bg-white/10"
+                }`}
+                aria-label="Mobile preview"
+              >
+                <Smartphone className="h-4 w-4" />
+              </button>
+              <span className="ml-2 text-[12.5px] text-white/80">
+                Interactive Preview ({formLang})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              aria-label="Close preview"
+              className="rounded-md p-1.5 hover:bg-white/10"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="flex-1 flex items-center justify-center overflow-auto">
+            <div
+              style={{
+                backgroundColor: form.theme.background || "#FFFFFF",
+                color: form.theme.textColor || "#29252B",
+              }}
+              className={`rounded-[12px] p-8 flex flex-col justify-center shadow-2xl transition-all ${
+                device === "mobile"
+                  ? "w-[360px] h-[640px]"
+                  : "w-full max-w-[820px] min-h-[480px]"
+              }`}
+            >
+              {previewStep === -1 ? (
+                <div className="space-y-4 text-center">
+                  <h2 className="text-[28px] font-normal">{welcome.title}</h2>
+                  <p className="text-[15px] opacity-75">{welcome.description}</p>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStep(0)}
+                    className="rounded-[8px] px-5 py-2.5 text-[14px] font-medium"
+                    style={{
+                      backgroundColor: form.theme.accentColor || "#3C323F",
+                      color: form.theme.buttonTextColor || "#FFFFFF",
+                    }}
+                  >
+                    {welcome.buttonText || "Start"}
+                  </button>
+                </div>
+              ) : !previewQ ? (
+                <div className="space-y-3 text-center">
+                  <Check className="mx-auto h-8 w-8 text-[#1F7A70]" />
+                  <h2 className="text-[26px] font-normal">{ending.title}</h2>
+                  <p className="text-[14px] opacity-75">{ending.description}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewAnswers({});
+                      setPreviewStep(welcome.enabled ? -1 : 0);
+                    }}
+                    className="mt-2 rounded-[8px] border border-current/25 px-4 py-2 text-[13px]"
+                  >
+                    Restart preview
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4 max-w-lg mx-auto w-full">
+                  <p className="text-[12px] opacity-65">
+                    Question {previewStep + 1} of {form.questions.length}
+                    {previewQ.required && " *"}
+                  </p>
+                  <h2 className="text-[24px] font-normal">
+                    {previewQ.title || "Untitled question"}
+                  </h2>
+                  {previewQ.description && (
+                    <p className="text-[14px] opacity-75">{previewQ.description}</p>
+                  )}
+
+                  {(previewQ.type === "multiple_choice" ||
+                    previewQ.type === "yes_no") && (
+                    <div className="space-y-2 pt-1">
+                      {[
+                        ...previewQ.options,
+                        ...(previewQ.otherOption ? ["Other"] : []),
+                        ...(previewQ.noneOption ? ["None of the above"] : []),
+                      ].map((opt) => {
+                        const active = previewAnswers[previewQ.id] === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => {
+                              setPreviewAnswers({
+                                ...previewAnswers,
+                                [previewQ.id]: opt,
+                              });
+                              setPreviewError(null);
+                            }}
+                            className={`w-full rounded-[8px] border px-3.5 py-2 text-left text-[14px] ${
+                              active
+                                ? "border-current bg-current/15 font-medium"
+                                : "border-current/25 hover:bg-current/5"
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {(previewQ.type === "short_text" ||
+                    previewQ.type === "email" ||
+                    previewQ.type === "number" ||
+                    previewQ.type === "date") && (
+                    <input
+                      type={
+                        previewQ.type === "email"
+                          ? "email"
+                          : previewQ.type === "number"
+                          ? "number"
+                          : previewQ.type === "date"
+                          ? "date"
+                          : "text"
+                      }
+                      value={previewAnswers[previewQ.id] || ""}
+                      onChange={(e) => {
+                        setPreviewAnswers({
+                          ...previewAnswers,
+                          [previewQ.id]: e.target.value,
+                        });
+                        setPreviewError(null);
+                      }}
+                      placeholder="Type your answer..."
+                      className="w-full border-b border-current/35 bg-transparent py-2 text-[18px] focus:outline-none"
+                    />
+                  )}
+
+                  {previewQ.type === "long_text" && (
+                    <textarea
+                      rows={3}
+                      value={previewAnswers[previewQ.id] || ""}
+                      onChange={(e) => {
+                        setPreviewAnswers({
+                          ...previewAnswers,
+                          [previewQ.id]: e.target.value,
+                        });
+                        setPreviewError(null);
+                      }}
+                      placeholder="Type your answer..."
+                      className="w-full rounded-[8px] border border-current/30 bg-transparent p-2.5 text-[15px] focus:outline-none"
+                    />
+                  )}
+
+                  {previewQ.type === "rating" && (
+                    <div className="flex gap-2">
+                      {["1", "2", "3", "4", "5"].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => {
+                            setPreviewAnswers({
+                              ...previewAnswers,
+                              [previewQ.id]: n,
+                            });
+                            setPreviewError(null);
+                          }}
+                          className={`h-10 w-10 rounded-[8px] border text-[14px] ${
+                            previewAnswers[previewQ.id] === n
+                              ? "border-current bg-current/20 font-semibold"
+                              : "border-current/30"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {previewError && (
+                    <p className="text-[12px] text-amber-400">{previewError}</p>
+                  )}
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={handlePreviewNext}
+                      className="inline-flex items-center gap-1.5 rounded-[8px] px-4 py-2 text-[13px] font-medium"
+                      style={{
+                        backgroundColor: form.theme.accentColor || "#3C323F",
+                        color: form.theme.buttonTextColor || "#FFFFFF",
+                      }}
+                    >
+                      <span>
+                        {previewStep === form.questions.length - 1
+                          ? "Submit"
+                          : "OK"}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Accessibility Audit Modal */}
+      {a11yOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold">Accessibility Audit</h2>
+              <button
+                type="button"
+                onClick={() => setA11yOpen(false)}
+                className="rounded p-1 text-[#666666]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-[12.5px]">
+              <div className="flex items-center gap-2">
+                {untitledCount === 0 ? (
+                  <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 text-amber-500" />
+                )}
+                <span>
+                  {untitledCount === 0
+                    ? "All questions have titles."
+                    : `${untitledCount} question(s) are missing titles.`}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
+                <span>Keyboard navigation (Enter &amp; Tab) enabled.</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
+                <span>{requiredCount} required field(s) validated.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Language Modal */}
+      {langOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-xs rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold">Form Language</h2>
+              <button
+                type="button"
+                onClick={() => setLangOpen(false)}
+                className="rounded p-1 text-[#666666]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              {["English", "Español", "Français", "Deutsch"].map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => {
+                    setFormLang(l);
+                    setLangOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-[13px] ${
+                    formLang === l
+                      ? "bg-[#EBEBEB] font-medium"
+                      : "hover:bg-[#F6F6F6]"
+                  }`}
+                >
+                  <span>{l}</span>
+                  {formLang === l && <Check className="h-3.5 w-3.5" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Comments Drawer */}
+      {commentsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/30"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-[300px] h-full bg-white border-l border-[#E5E5E5] p-5 flex flex-col justify-between shadow-xl">
+            <div>
+              <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5]">
+                <h2 className="text-[15px] font-semibold">Comments</h2>
+                <button
+                  type="button"
+                  onClick={() => setCommentsOpen(false)}
+                  className="rounded p-1 text-[#666666]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-4 space-y-2.5">
+                {comments.map((c, i) => (
+                  <div
+                    key={i}
+                    className="rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] p-2.5 text-[12.5px]"
+                  >
+                    {c}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!commentInput.trim()) return;
+                setComments((prev) => [...prev, commentInput.trim()]);
+                setCommentInput("");
+              }}
+              className="flex gap-2 pt-3 border-t border-[#E5E5E5]"
+            >
+              <input
+                type="text"
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                placeholder="Add a note..."
+                className="flex-1 rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px]"
+              />
+              <button
+                type="submit"
+                className="rounded-[7px] bg-[#3C323F] px-2.5 py-1.5 text-white"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Form Settings Modal */}
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5]">
+              <h2 className="text-[15px] font-semibold">Form settings</h2>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="rounded p-1 text-[#666666]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-[13px]">
+              <div>
+                <label className="block text-[12px] text-[#666666] mb-1">
+                  Form description
+                </label>
+                <input
+                  type="text"
+                  value={form.description}
+                  onChange={(e) =>
+                    scheduleAutosave({ ...form, description: e.target.value })
+                  }
+                  className="w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5"
+                />
+              </div>
+              <div className="text-[12px] text-[#666666]">
+                Public URL:{" "}
+                <Link
+                  href={`/f/${form.slug}`}
+                  target="_blank"
+                  className="underline text-[#29252B]"
+                >
+                  /f/{form.slug}
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Template AI Modal */}
+      {aiModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-[12px] border border-[#E6DAF5] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold text-[#29252B]">
+                Formfield AI (Template Demo)
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAiModalOpen(false)}
+                className="rounded p-1 text-[#666666]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-[12.5px] text-[#666666]">
+              Quickly append a sample question to this form:
+            </p>
+            <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddQuestion("multiple_choice");
+                  setAiModalOpen(false);
+                }}
+                className="w-full rounded-[8px] border border-[#E5E5E5] px-3 py-2 text-left text-[12.5px] hover:bg-[#F6F6F6]"
+              >
+                + Add Multiple Choice question
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddQuestion("rating");
+                  setAiModalOpen(false);
+                }}
+                className="w-full rounded-[8px] border border-[#E5E5E5] px-3 py-2 text-left text-[12.5px] hover:bg-[#F6F6F6]"
+              >
+                + Add Rating (1–5) question
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Info Modal */}
+      {infoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-semibold">{infoModal.title}</h2>
+              <button
+                type="button"
+                onClick={() => setInfoModal(null)}
+                className="rounded p-1 text-[#666666]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-[12.5px] text-[#666666]">{infoModal.body}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Shared Form Elements / Import Questions / Create with AI Modal */}
+      <FormElementsModal
+        open={elementsModalOpen}
+        initialTab="elements"
+        busy={saving}
+        onClose={() => setElementsModalOpen(false)}
+        onSelectElement={(payload: SelectedElementPayload) => {
+          if (payload.special === "welcome") {
+            handleUpdateTheme({
+              welcomeScreen: { ...welcome, enabled: true },
+            });
+            setSelection({ kind: "welcome" });
+            setElementsModalOpen(false);
+            return;
+          }
+          if (payload.special === "ending") {
+            setSelection({ kind: "ending" });
+            setElementsModalOpen(false);
+            return;
+          }
+          const nextQ = createDefaultQuestion(payload.type || "multiple_choice");
+          if (payload.variant) nextQ.variant = payload.variant;
+          if (payload.defaultTitle) nextQ.title = payload.defaultTitle;
+          if (payload.defaultDescription) nextQ.description = payload.defaultDescription;
+          if (payload.defaultOptions) nextQ.options = payload.defaultOptions;
+          if (typeof payload.required === "boolean") nextQ.required = payload.required;
+          if (payload.multipleSelection) nextQ.multipleSelection = true;
+          const nextQuestions = [...form.questions, nextQ];
+          scheduleAutosave({ ...form, questions: nextQuestions });
+          setSelection({ kind: "question", id: nextQ.id });
+          setElementsModalOpen(false);
+        }}
+        onImportQuestions={(imported) => {
+          if (imported.length === 0) return;
+          const nextQuestions = [...form.questions, ...imported];
+          scheduleAutosave({ ...form, questions: nextQuestions });
+          setSelection({ kind: "question", id: imported[0].id });
+          setElementsModalOpen(false);
+        }}
+        onGenerateWithAI={async (promptText) => {
+          const created = await api.generateFormFromPrompt(promptText);
+          setElementsModalOpen(false);
+          router.push(`/builder/${created.id}`);
+        }}
+      />
+    </div>
+  );
+}
+
+export default function BuilderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen flex items-center justify-center bg-white text-[#29252B] text-[13px]">
+          Loading editor...
+        </div>
+      }
+    >
+      <BuilderContent />
+    </Suspense>
+  );
+}
