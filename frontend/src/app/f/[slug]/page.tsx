@@ -703,7 +703,12 @@ function PublicFormContent() {
       style={{
         backgroundColor: form.theme.background || "#1F1A24",
         color: form.theme.textColor || "#FAF9FB",
-        fontFamily: form.theme.fontFamily || undefined,
+        fontFamily:
+          !form.theme.fontFamily ||
+          form.theme.fontFamily === "Plus Jakarta Sans" ||
+          form.theme.fontFamily === "Inter"
+            ? "var(--font-inter), system-ui, -apple-system, sans-serif"
+            : form.theme.fontFamily,
         backgroundImage: form.theme.backgroundImage
           ? `url(${form.theme.backgroundImage})`
           : hasAmbientGlow
@@ -1772,7 +1777,7 @@ function PublicFormContent() {
                       exit={{ opacity: 0 }}
                       transition={{ duration: 0.3 }}
                       role="alert"
-                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-rose-500/20 border border-rose-400/40 px-3 py-1.5 text-[13px] font-medium text-rose-200"
+                      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#FEE2E2] border border-[#FCA5A5] px-3.5 py-2 text-[13px] font-semibold text-[#991B1B] shadow-xs"
                     >
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                       <span>{error}</span>
@@ -1807,7 +1812,7 @@ function PublicFormContent() {
                     )}
                   </motion.button>
                   <span className="hidden sm:inline-flex items-center gap-1 text-[12px] opacity-65">
-                    {t.pressEnter} <CornerDownLeft className="h-3 w-3" />
+                    {t.pressEnter}
                   </span>
                 </div>
               </motion.div>
