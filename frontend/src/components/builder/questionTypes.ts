@@ -28,6 +28,7 @@ import { QuestionItem, QuestionType } from "@/lib/api";
 
 export interface QuestionTypeMeta {
   type: QuestionType;
+  variant?: string;
   label: string;
   badgeBg: string;
   badgeColor: string;
@@ -35,13 +36,6 @@ export interface QuestionTypeMeta {
 }
 
 export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
-  {
-    type: "multiple_choice",
-    label: "Multiple Choice",
-    badgeBg: "#F3EAFB",
-    badgeColor: "#7C3AED",
-    Icon: CheckSquare,
-  },
   {
     type: "short_text",
     label: "Short Text",
@@ -55,6 +49,21 @@ export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
     badgeBg: "#E6F0FA",
     badgeColor: "#1D4ED8",
     Icon: AlignLeft,
+  },
+  {
+    type: "multiple_choice",
+    label: "Multiple Choice",
+    badgeBg: "#F3EAFB",
+    badgeColor: "#7C3AED",
+    Icon: CheckSquare,
+  },
+  {
+    type: "multiple_choice",
+    variant: "dropdown",
+    label: "Dropdown",
+    badgeBg: "#F3EAFB",
+    badgeColor: "#7C3AED",
+    Icon: ChevronDownSquare,
   },
   {
     type: "email",
@@ -71,13 +80,6 @@ export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
     Icon: Hash,
   },
   {
-    type: "rating",
-    label: "Rating",
-    badgeBg: "#FEF3C7",
-    badgeColor: "#D97706",
-    Icon: Star,
-  },
-  {
     type: "yes_no",
     label: "Yes / No",
     badgeBg: "#FCE7F3",
@@ -85,11 +87,11 @@ export const QUESTION_TYPE_LIST: QuestionTypeMeta[] = [
     Icon: ToggleLeft,
   },
   {
-    type: "date",
-    label: "Date",
-    badgeBg: "#E0F2FE",
-    badgeColor: "#0369A1",
-    Icon: Calendar,
+    type: "rating",
+    label: "Rating",
+    badgeBg: "#FEF3C7",
+    badgeColor: "#D97706",
+    Icon: Star,
   },
 ];
 
@@ -145,15 +147,23 @@ export function getQuestionTypeMeta(
   if (variant === "payment") {
     return { type, label: "Payment", badgeBg: "#FEF3C7", badgeColor: "#B45309", Icon: CreditCard };
   }
+  if (type === "date") {
+    return { type: "date", label: "Date", badgeBg: "#E0F2FE", badgeColor: "#0369A1", Icon: Calendar };
+  }
   return (
-    QUESTION_TYPE_LIST.find((t) => t.type === type) || QUESTION_TYPE_LIST[0]
+    QUESTION_TYPE_LIST.find((t) => t.type === type && !t.variant) ||
+    QUESTION_TYPE_LIST[0]
   );
 }
 
-export function createDefaultQuestion(type: QuestionType): QuestionItem {
+export function createDefaultQuestion(
+  type: QuestionType,
+  variant?: string
+): QuestionItem {
   const base: QuestionItem = {
     id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     type,
+    variant: variant || undefined,
     title: "",
     description: "",
     required: false,
@@ -166,7 +176,9 @@ export function createDefaultQuestion(type: QuestionType): QuestionItem {
     mediaUrl: "",
   };
 
-  if (type === "multiple_choice") {
+  if (variant === "dropdown") {
+    base.options = ["Option 1", "Option 2", "Option 3"];
+  } else if (type === "multiple_choice") {
     base.options = ["Choice 1", "Choice 2"];
   } else if (type === "yes_no") {
     base.options = ["Yes", "No"];

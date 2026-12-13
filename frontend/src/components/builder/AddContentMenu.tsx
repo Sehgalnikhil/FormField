@@ -8,7 +8,7 @@ import { QuestionType } from "@/lib/api";
 interface AddContentMenuProps {
   open: boolean;
   onClose: () => void;
-  onSelectType: (type: QuestionType) => void;
+  onSelectType: (type: QuestionType, variant?: string) => void;
 }
 
 export function AddContentMenu({
@@ -44,11 +44,11 @@ export function AddContentMenu({
                 const Icon = item.Icon;
                 return (
                   <button
-                    key={item.type}
+                    key={`${item.type}-${item.variant || "default"}`}
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      onSelectType(item.type);
+                      onSelectType(item.type, item.variant);
                       onClose();
                     }}
                     className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] text-[#29252B] transition-colors hover:bg-[#F6F6F6]"

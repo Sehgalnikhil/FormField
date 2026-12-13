@@ -279,6 +279,11 @@ export function CentralCanvas({
                       </div>
                     ))}
                   </div>
+                ) : activeQ.variant === "dropdown" ? (
+                  <div className="max-w-sm flex items-center justify-between border-b border-current/35 pb-2.5 text-[16px] opacity-65">
+                    <span>{t.selectOption}</span>
+                    <ChevronDown className="h-4 w-4" />
+                  </div>
                 ) : activeQ.type === "multiple_choice" ||
                   activeQ.type === "yes_no" ? (
                   <div className="space-y-2 max-w-sm">

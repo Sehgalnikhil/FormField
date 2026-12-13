@@ -244,9 +244,14 @@ export function RightSettingsPanel({
   const meta = getQuestionTypeMeta(activeItem.type, activeItem.variant);
   const TypeIcon = meta.Icon;
 
-  const handleTypeChange = (newType: QuestionType) => {
-    const patch: Partial<QuestionItem> = { type: newType, variant: "" };
-    if (newType === "multiple_choice" && activeItem.options.length === 0) {
+  const handleTypeChange = (newType: QuestionType, newVariant?: string) => {
+    const patch: Partial<QuestionItem> = {
+      type: newType,
+      variant: newVariant || "",
+    };
+    if (newVariant === "dropdown" && activeItem.options.length === 0) {
+      patch.options = ["Option 1", "Option 2", "Option 3"];
+    } else if (newType === "multiple_choice" && activeItem.options.length === 0) {
       patch.options = ["Choice 1", "Choice 2"];
     } else if (newType === "yes_no") {
       patch.options = ["Yes", "No"];
@@ -426,9 +431,9 @@ export function RightSettingsPanel({
                 const Icon = t.Icon;
                 return (
                   <button
-                    key={t.type}
+                    key={`${t.type}-${t.variant || "default"}`}
                     type="button"
-                    onClick={() => handleTypeChange(t.type)}
+                    onClick={() => handleTypeChange(t.type, t.variant)}
                     className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12px] text-[#29252B] hover:bg-[#F6F6F6]"
                   >
                     <span

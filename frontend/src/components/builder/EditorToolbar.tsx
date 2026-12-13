@@ -27,7 +27,7 @@ interface EditorToolbarProps {
   canUndo?: boolean;
   onUndo?: () => void;
   onToggleRightSidebar: () => void;
-  onAddQuestion: (type: QuestionType) => void;
+  onAddQuestion: (type: QuestionType, variant?: string) => void;
   onOpenAddModal?: () => void;
   onOpenDesign: () => void;
   onOpenPreview: () => void;

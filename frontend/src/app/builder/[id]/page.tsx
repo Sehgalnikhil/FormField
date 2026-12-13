@@ -299,8 +299,8 @@ function BuilderContent() {
       ? form.questions.find((q) => q.id === selection.id) || form.questions[0]
       : null;
 
-  const handleAddQuestion = (type: QuestionType) => {
-    const newQ = createDefaultQuestion(type);
+  const handleAddQuestion = (type: QuestionType, variant?: string) => {
+    const newQ = createDefaultQuestion(type, variant);
     const next = { ...form, questions: [...form.questions, newQ] };
     scheduleAutosave(next);
     setSelection({ kind: "question", id: newQ.id });
