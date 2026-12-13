@@ -401,8 +401,16 @@ export function CentralCanvas({
                     ))}
                   </div>
                 ) : activeQ.type === "rating" ? (
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((n) => (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {Array.from(
+                      {
+                        length: Math.max(
+                          3,
+                          Math.min(10, activeQ.options.length || 5)
+                        ),
+                      },
+                      (_, idx) => idx + 1
+                    ).map((n) => (
                       <span
                         key={n}
                         className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-current/25 bg-white/10"
@@ -416,9 +424,11 @@ export function CentralCanvas({
                     {activeQ.placeholder?.trim() ||
                       (activeQ.type === "email"
                         ? "name@example.com"
-                        : activeQ.type === "long_text"
-                          ? t.longAnswer
-                          : t.typeAnswer)}
+                        : activeQ.type === "number"
+                          ? "0"
+                          : activeQ.type === "long_text"
+                            ? t.longAnswer
+                            : t.typeAnswer)}
                   </div>
                 )}
 

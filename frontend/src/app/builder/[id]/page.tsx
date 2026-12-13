@@ -455,7 +455,10 @@ function BuilderContent() {
       }
       if (!val) return null;
       if (item.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val)) {
-        return "Please enter a valid email address.";
+        return t.invalidEmail;
+      }
+      if (item.type === "number" && Number.isNaN(Number(val))) {
+        return t.invalidNumber;
       }
       if (item.variant === "phone") {
         const digits = val.replace(/\D/g, "");
@@ -1099,7 +1102,26 @@ function BuilderContent() {
                     </div>
                   ) : (
                     <>
-                      {(previewQ.type === "multiple_choice" ||
+                      {previewQ.variant === "dropdown" ? (
+                        <select
+                          value={previewAnswers[previewQ.id] || ""}
+                          onChange={(e) => {
+                            setPreviewAnswers({
+                              ...previewAnswers,
+                              [previewQ.id]: e.target.value,
+                            });
+                            setPreviewError(null);
+                          }}
+                          className="w-full rounded-[8px] border border-current/30 bg-black/20 px-3.5 py-2.5 text-[15px] focus:outline-none"
+                        >
+                          <option value="">{t.selectOption}</option>
+                          {previewQ.options.map((opt) => (
+                            <option key={opt} value={opt} className="text-[#191919]">
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (previewQ.type === "multiple_choice" ||
                         previewQ.type === "yes_no") && (
                         <div className="space-y-2 pt-1">
                           {[
