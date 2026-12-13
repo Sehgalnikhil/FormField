@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
+import { api } from "@/lib/api";
 import {
   Sparkles,
   MoreHorizontal,
@@ -17,6 +19,8 @@ export interface AIChatMessage {
   role: "user" | "assistant";
   text: string;
   suggestedPrompt?: string;
+  createdFormId?: string;
+  createdFormTitle?: string;
 }
 
 interface AIAssistantPanelProps {
@@ -115,28 +119,40 @@ export function AIAssistantPanel({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  const sendMessage = (text: string) => {
+  const sendMessage = async (text: string) => {
     if (onSendMessage) {
       onSendMessage(text);
       return;
     }
     seqRef.current += 2;
     const seq = seqRef.current;
-    const next: AIChatMessage[] = [
-      ...localMessages,
-      { id: `lm-u-${seq}`, role: "user", text },
-      {
+    const userMsg: AIChatMessage = { id: `lm-u-${seq}`, role: "user", text };
+    const withUser = [...localMessages, userMsg];
+    setLocalMessages(withUser);
+    try {
+      const res = await api.aiChat(text);
+      const aiMsg: AIChatMessage = {
         id: `lm-a-${seq + 1}`,
         role: "assistant",
-        text: `Template demo ready for: "${text}". Click below to generate the editable form.`,
+        text: res.reply,
+        createdFormId: res.createdForm?.id,
+        createdFormTitle: res.createdForm?.title,
+      };
+      const next = [...withUser, aiMsg];
+      setLocalMessages(next);
+      try {
+        localStorage.setItem("formfield_ai_messages", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    } catch (err) {
+      const errMsg: AIChatMessage = {
+        id: `lm-a-${seq + 1}`,
+        role: "assistant",
+        text: err instanceof Error ? err.message : "Formfield AI request failed.",
         suggestedPrompt: text,
-      },
-    ];
-    setLocalMessages(next);
-    try {
-      localStorage.setItem("formfield_ai_messages", JSON.stringify(next));
-    } catch {
-      // ignore
+      };
+      setLocalMessages([...withUser, errMsg]);
     }
   };
 
@@ -231,13 +247,13 @@ export function AIAssistantPanel({
             What do you want to achieve?
           </h2>
           <p className="mt-1.5 text-[13px] leading-[1.45] text-[#666666]">
-            Template-based demo generator. Describe a form below to scaffold
-            questions locally.
+            Describe a form to build or ask about your workspace forms,
+            responses, and contacts.
           </p>
           <button
             type="button"
             onClick={() =>
-              sendMessage("Build a lead generation form for my business, FitCo")
+              void sendMessage("Build a lead generation form for my business, FitCo")
             }
             className="mt-4 rounded-[8px] border border-[#E2E1E6] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#29252B] shadow-2xs transition-colors hover:border-[#CBB4EA] hover:bg-[#FBF8FE]"
           >
@@ -256,7 +272,16 @@ export function AIAssistantPanel({
               }`}
             >
               <p>{msg.text}</p>
-              {msg.role === "assistant" && msg.suggestedPrompt && (
+              {msg.role === "assistant" && msg.createdFormId && (
+                <Link
+                  href={`/builder/${msg.createdFormId}`}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-[7px] bg-[#3B323F] px-3 py-1.5 text-[11.5px] font-medium text-white hover:bg-[#29252B]"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>Open &ldquo;{msg.createdFormTitle || "form"}&rdquo; →</span>
+                </Link>
+              )}
+              {msg.role === "assistant" && msg.suggestedPrompt && !msg.createdFormId && (
                 <button
                   type="button"
                   disabled={generating}
@@ -290,7 +315,7 @@ export function AIAssistantPanel({
                 handleSubmit(e);
               }
             }}
-            placeholder="Ask Formfield AI (demo)..."
+            placeholder="Ask Formfield AI..."
             aria-label="Template prompt input"
             className="w-full resize-none bg-transparent text-[13px] leading-[1.4] text-[#29252B] placeholder:text-[#8E8A94] focus:outline-none"
           />

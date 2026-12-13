@@ -295,7 +295,7 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
     }
   };
 
-  const handleSendAiMessage = (text: string) => {
+  const handleSendAiMessage = async (text: string) => {
     msgCounterRef.current += 2;
     const seq = msgCounterRef.current;
     const userMsg: AIChatMessage = {
@@ -303,13 +303,33 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
       role: "user",
       text,
     };
-    const assistantMsg: AIChatMessage = {
-      id: `m-a-${seq + 1}`,
-      role: "assistant",
-      text: `Template demo ready for: "${text}". Click below to generate the editable form in your workspace.`,
-      suggestedPrompt: text,
-    };
-    persistMessages([...aiMessages, userMsg, assistantMsg]);
+    const withUser = [...aiMessages, userMsg];
+    persistMessages(withUser);
+    setCreating(true);
+    try {
+      const res = await api.aiChat(text);
+      if (res.createdForm) {
+        setForms((prev) => [res.createdForm!, ...prev]);
+      }
+      const assistantMsg: AIChatMessage = {
+        id: `m-a-${seq + 1}`,
+        role: "assistant",
+        text: res.reply,
+        createdFormId: res.createdForm?.id,
+        createdFormTitle: res.createdForm?.title,
+      };
+      persistMessages([...withUser, assistantMsg]);
+    } catch (err) {
+      const assistantMsg: AIChatMessage = {
+        id: `m-a-${seq + 1}`,
+        role: "assistant",
+        text: err instanceof Error ? err.message : "Formfield AI request failed.",
+        suggestedPrompt: text,
+      };
+      persistMessages([...withUser, assistantMsg]);
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handleCreateTemplate = (tpl: TemplateSuggestion) => {

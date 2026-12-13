@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from database import get_connection, get_db_mode, init_db
+from ai_engine import copilot_edit_form, generate_form_spec
 from libsql_adapter import LibSQLIntegrityError
 from storage import (
     ALLOWED_MEDIA_EXTENSIONS,
@@ -301,109 +302,108 @@ def create_form(payload: FormCreate):
         conn.close()
 
 
+class AIChatRequest(BaseModel):
+    message: str
+
+
+class AICopilotRequest(BaseModel):
+    command: str
+    questions: List[Dict[str, Any]] = Field(default_factory=list)
+    theme: Dict[str, Any] = Field(default_factory=dict)
+
+
 @app.post("/api/forms/generate", status_code=201)
 def generate_form_from_prompt(payload: PromptGenerateRequest):
     prompt_text = payload.prompt.strip()
     if not prompt_text:
         raise HTTPException(status_code=400, detail="Prompt cannot be empty")
 
-    lower = prompt_text.lower()
-    if "fitco" in lower or "fitness" in lower or "hiit" in lower or "lead" in lower:
-        title = "Lead Generation Form"
-        description = f"Generated from prompt: {prompt_text}"
-        questions = [
-            QuestionItem(
-                id="q1",
-                type="multiple_choice",
-                title="Which program are you most interested in?",
-                description="Select one to personalize your experience.",
-                required=True,
-                options=["Yoga", "Strength", "HIIT", "Personal Training"],
-            ),
-            QuestionItem(
-                id="q2",
-                type="short_text",
-                title="What is your full name?",
-                description="",
-                required=True,
-                options=[],
-            ),
-            QuestionItem(
-                id="q3",
-                type="email",
-                title="What is your work or personal email?",
-                description="We'll send your custom plan right away.",
-                required=True,
-                options=[],
-            ),
-        ]
-    elif "feedback" in lower or "survey" in lower or "nps" in lower:
-        title = "Customer Feedback Survey"
-        description = f"Generated from prompt: {prompt_text}"
-        questions = [
-            QuestionItem(
-                id="q1",
-                type="rating",
-                title="How satisfied are you with your experience so far?",
-                description="1 = Needs improvement, 5 = Outstanding",
-                required=True,
-                options=["1", "2", "3", "4", "5"],
-            ),
-            QuestionItem(
-                id="q2",
-                type="multiple_choice",
-                title="What should we focus on next?",
-                description="",
-                required=True,
-                options=["Performance", "Integrations", "Templates", "Analytics"],
-            ),
-            QuestionItem(
-                id="q3",
-                type="short_text",
-                title="Any additional thoughts to share?",
-                description="",
-                required=False,
-                options=[],
-            ),
-        ]
-    else:
-        title = prompt_text[:52] + ("..." if len(prompt_text) > 52 else "")
-        description = f"Generated from prompt: {prompt_text}"
-        questions = [
-            QuestionItem(
-                id="q1",
-                type="short_text",
-                title="Tell us a bit about your goals",
-                description="Share what you're looking to accomplish.",
-                required=True,
-                options=[],
-            ),
-            QuestionItem(
-                id="q2",
-                type="multiple_choice",
-                title="Which option best describes your team size?",
-                description="",
-                required=True,
-                options=["Just me", "2–10 people", "11–50 people", "50+ people"],
-            ),
-            QuestionItem(
-                id="q3",
-                type="email",
-                title="Where should we send your summary?",
-                description="",
-                required=True,
-                options=[],
-            ),
-        ]
-
-    return create_form(
+    spec = generate_form_spec(prompt_text)
+    questions = [QuestionItem(**q) for q in spec["questions"]]
+    created = create_form(
         FormCreate(
-            title=title,
-            description=description,
+            title=spec["title"],
+            description=spec["description"],
             theme=FormTheme(),
             questions=questions,
         )
     )
+    created["aiMode"] = spec.get("mode", "smart_template")
+    return created
+
+
+@app.post("/api/ai/chat")
+def ai_workspace_chat(payload: AIChatRequest):
+    msg = payload.message.strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    lower = msg.lower()
+
+    is_analytics_query = any(
+        k in lower
+        for k in ("summary", "summarize", "how many", "stats", "analytics", "top form", "contacts", "responses", "status", "list forms", "automations", "pages")
+    ) and not any(k in lower for k in ("create", "build", "make", "generate", "design"))
+
+    if is_analytics_query:
+        conn = get_connection()
+        try:
+            forms_count = conn.execute("SELECT COUNT(*) FROM forms").fetchone()[0]
+            published_count = conn.execute("SELECT COUNT(*) FROM forms WHERE status = 'published'").fetchone()[0]
+            resp_count = conn.execute("SELECT COUNT(*) FROM responses WHERE COALESCE(is_partial, 0) = 0").fetchone()[0]
+            contacts_count = conn.execute("SELECT COUNT(*) FROM contacts").fetchone()[0]
+            autos_count = conn.execute("SELECT COUNT(*) FROM automations WHERE active = 1").fetchone()[0]
+            pages_count = conn.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
+            top_form = conn.execute(
+                """
+                SELECT f.title, COUNT(r.id) as cnt
+                FROM forms f
+                LEFT JOIN responses r ON r.form_id = f.id AND COALESCE(r.is_partial, 0) = 0
+                GROUP BY f.id
+                ORDER BY cnt DESC, f.updated_at DESC
+                LIMIT 1
+                """
+            ).fetchone()
+            top_line = (
+                f" Top form: \"{top_form['title']}\" ({top_form['cnt']} responses)."
+                if top_form
+                else ""
+            )
+            return {
+                "reply": (
+                    f"Workspace snapshot: {forms_count} forms ({published_count} live), "
+                    f"{resp_count} completed responses, {contacts_count} contacts, "
+                    f"{autos_count} active automations, and {pages_count} landing pages.{top_line}"
+                ),
+                "createdForm": None,
+                "mode": "workspace_live",
+            }
+        finally:
+            conn.close()
+
+    spec = generate_form_spec(msg)
+    questions = [QuestionItem(**q) for q in spec["questions"]]
+    created = create_form(
+        FormCreate(
+            title=spec["title"],
+            description=spec["description"],
+            theme=FormTheme(),
+            questions=questions,
+        )
+    )
+    mode_label = "LLM" if spec.get("mode") == "llm" else "Smart AI Builder"
+    return {
+        "reply": f"Created \"{created['title']}\" with {len(created['questions'])} questions ({mode_label}). Open it in the builder to customize or publish.",
+        "createdForm": created,
+        "mode": spec.get("mode", "smart_template"),
+    }
+
+
+@app.post("/api/ai/copilot")
+def ai_builder_copilot(payload: AICopilotRequest):
+    cmd = payload.command.strip()
+    if not cmd:
+        raise HTTPException(status_code=400, detail="Command cannot be empty")
+    return copilot_edit_form(cmd, payload.questions, payload.theme)
 
 
 @app.get("/api/forms/{form_id}")

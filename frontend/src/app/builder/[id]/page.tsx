@@ -1521,7 +1521,7 @@ function BuilderContent() {
           <div className="w-full max-w-sm rounded-[12px] border border-[#E6DAF5] bg-white p-5 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-[#29252B]">
-                Formfield AI (Template Demo)
+                Formfield AI Copilot
               </h2>
               <button
                 type="button"
@@ -1535,46 +1535,32 @@ function BuilderContent() {
               Edit this form live with natural-language commands (with Undo support):
             </p>
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                const cmd = copilotPrompt.trim().toLowerCase();
+                const cmd = copilotPrompt.trim();
                 if (!cmd) return;
-                if (cmd.includes("dark")) {
-                  handleUpdateTheme({
-                    background: "#2A222B",
-                    textColor: "#FAF9FB",
-                    accentColor: "#9B51E0",
-                    buttonTextColor: "#FAF9FB",
-                  });
-                } else if (cmd.includes("required")) {
-                  scheduleAutosave({
-                    ...form,
-                    questions: form.questions.map((q) => ({ ...q, required: true })),
-                  });
-                } else if (cmd.includes("contact")) {
-                  const qs = buildQuestionsFromElement({
-                    label: "Contact Info",
-                    variant: "contact_info",
-                    subQuestions: [
-                      { type: "short_text", title: "First name", placeholder: "Jane", contactProperty: "first_name", required: true },
-                      { type: "short_text", title: "Last name", placeholder: "Smith", contactProperty: "last_name", required: true },
-                      { type: "email", title: "Email", placeholder: "name@example.com", contactProperty: "email", required: true },
-                    ],
-                  });
-                  scheduleAutosave({ ...form, questions: [...form.questions, ...qs] });
-                  setSelection({ kind: "question", id: qs[0].id });
-                } else if (cmd.includes("rating") || cmd.includes("star")) {
-                  handleAddQuestion("rating");
-                } else if (cmd.includes("email")) {
-                  handleAddQuestion("email");
-                } else {
-                  const newQ = createDefaultQuestion("short_text");
-                  newQ.title = copilotPrompt.trim();
-                  scheduleAutosave({ ...form, questions: [...form.questions, newQ] });
-                  setSelection({ kind: "question", id: newQ.id });
-                }
                 setCopilotPrompt("");
                 setAiModalOpen(false);
+                try {
+                  const res = await api.aiCopilot({
+                    command: cmd,
+                    questions: form.questions,
+                    theme: form.theme,
+                  });
+                  scheduleAutosave({
+                    ...form,
+                    questions: res.questions,
+                    theme: res.theme,
+                  });
+                  if (res.questions.length > form.questions.length) {
+                    const last = res.questions[res.questions.length - 1];
+                    setSelection({ kind: "question", id: last.id });
+                  }
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : "Copilot command failed"
+                  );
+                }
               }}
               className="mt-3 flex gap-2"
             >

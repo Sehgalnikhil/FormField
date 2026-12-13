@@ -403,4 +403,26 @@ export const api = {
     }),
   getPublicPage: (slug: string) =>
     request<PageRecord>(`/api/public/pages/${encodeURIComponent(slug)}`),
+  aiChat: (message: string) =>
+    request<{ reply: string; createdForm?: FormRecord | null; mode: string }>(
+      "/api/ai/chat",
+      {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }
+    ),
+  aiCopilot: (data: {
+    command: string;
+    questions: QuestionItem[];
+    theme: FormTheme;
+  }) =>
+    request<{
+      summary: string;
+      questions: QuestionItem[];
+      theme: FormTheme;
+      mode: string;
+    }>("/api/ai/copilot", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 };
