@@ -86,10 +86,10 @@ export function WorkspaceHeader({
                 }
               }}
               autoFocus
-              className="rounded border border-[#3C323F] bg-white px-2 py-0.5 text-[22px] font-normal text-[#29252B] focus:outline-none"
+              className="rounded border border-[#3C323F] bg-white px-2 py-0.5 text-[24px] font-semibold tracking-[-0.025em] text-[#191919] focus:outline-none"
             />
           ) : (
-            <h1 className="text-[22px] font-medium tracking-[-0.02em] text-[#29252B]">
+            <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#191919]">
               {workspaceName}
             </h1>
           )}

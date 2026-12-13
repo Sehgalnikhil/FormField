@@ -57,7 +57,7 @@ export function WorkspaceSidebar({
         {/* Full-width dark Create form button */}
         <Link
           href="/workspace/create"
-          className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13px] font-medium text-white transition-colors hover:bg-[#29252B] active:scale-[0.99]"
+          className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#29252B] active:scale-[0.99]"
         >
           <Plus className="h-4 w-4" />
           <span>Create form</span>
@@ -80,7 +80,7 @@ export function WorkspaceSidebar({
 
         {/* Workspaces Section */}
         <div>
-          <div className="flex items-center justify-between px-1 py-1 text-[12px] font-medium text-[#666666]">
+          <div className="flex items-center justify-between px-1 py-1 text-[12px] font-semibold text-[#555555]">
             <span className="flex items-center gap-1.5">
               <Folder className="h-3.5 w-3.5" />
               <span>Workspaces</span>
@@ -123,12 +123,12 @@ export function WorkspaceSidebar({
                       onClick={() => onSelectWorkspace?.(ws)}
                       className={`flex w-full items-center justify-between rounded-[7px] px-2.5 py-1.5 text-[13px] transition-colors ${
                         active
-                          ? "bg-[#EBEBEB] font-medium text-[#29252B]"
-                          : "text-[#555555] hover:bg-[#F3F3F3]"
+                          ? "bg-[#EBEBEB] font-semibold text-[#191919]"
+                          : "font-medium text-[#555555] hover:bg-[#F3F3F3]"
                       }`}
                     >
                       <span className="truncate">{ws}</span>
-                      <span className="text-[12px] text-[#666666] ml-2">
+                      <span className="text-[12px] font-semibold text-[#555555] ml-2">
                         {count}
                       </span>
                     </button>

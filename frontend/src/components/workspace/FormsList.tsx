@@ -102,37 +102,37 @@ export function FormsList({
                 >
                   {form.title.charAt(0).toUpperCase()}
                 </span>
-                <span className="text-[13.5px] font-medium tracking-[-0.01em] text-[#29252B] truncate group-hover:text-black">
+                <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#191919] truncate group-hover:text-black">
                   {form.title}
                 </span>
                 {form.status === "published" ? (
-                  <span className="shrink-0 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2 py-0.5 text-[10.5px] font-medium text-[#1F7A70]">
+                  <span className="shrink-0 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2 py-0.5 text-[10.5px] font-semibold text-[#1F7A70]">
                     Live
                   </span>
                 ) : (
-                  <span className="shrink-0 rounded-full bg-[#F3F2F5] px-2 py-0.5 text-[10.5px] font-medium text-[#6B6670]">
+                  <span className="shrink-0 rounded-full bg-[#F3F2F5] px-2 py-0.5 text-[10.5px] font-semibold text-[#6B6670]">
                     Draft
                   </span>
                 )}
               </div>
 
               {/* Contacts */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] tabular-nums text-[#6B6670]">
+              <div className="hidden md:block col-span-1 text-center text-[13px] font-medium tabular-nums text-[#555555]">
                 {form.responseCount > 0 ? form.responseCount : "—"}
               </div>
 
               {/* Responses */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] font-medium tabular-nums text-[#29252B]">
+              <div className="hidden md:block col-span-1 text-center text-[13px] font-semibold tabular-nums text-[#191919]">
                 {form.responseCount > 0 ? form.responseCount : "—"}
               </div>
 
               {/* Completed */}
-              <div className="hidden md:block col-span-2 text-center text-[12.5px] tabular-nums text-[#6B6670]">
+              <div className="hidden md:block col-span-2 text-center text-[13px] font-semibold tabular-nums text-[#191919]">
                 {completionLabel}
               </div>
 
               {/* Updated */}
-              <div className="hidden md:block col-span-1 text-center text-[12.5px] tabular-nums text-[#6B6670]">
+              <div className="hidden md:block col-span-1 text-center text-[12.5px] font-medium tabular-nums text-[#6B6670]">
                 {updatedLabel}
               </div>
 
