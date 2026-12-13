@@ -298,12 +298,35 @@ export function AIAssistantPanel({
               )}
             </div>
           ))}
+          {generating && (
+            <div className="self-start inline-flex items-center gap-2 rounded-[10px] border border-[#EADAF8] bg-[#F5EDFC] px-3 py-2 text-[12px] text-[#5B21B6]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Formfield AI is thinking...</span>
+            </div>
+          )}
           <div ref={bottomRef} />
         </div>
       )}
 
       {/* Bottom-Fixed Prompt Composer */}
       <form onSubmit={handleSubmit} className="p-3">
+        <div className="mb-2 flex flex-wrap gap-1">
+          {[
+            { label: "Workspace stats", prompt: "Summarize my workspace forms and responses" },
+            { label: "Hiring form", prompt: "Build a candidate application form" },
+            { label: "NPS survey", prompt: "Create a customer NPS feedback survey" },
+          ].map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={generating}
+              onClick={() => void sendMessage(chip.prompt)}
+              className="rounded-full border border-[#E6DAF5] bg-[#FAF6FE] px-2 py-0.5 text-[10.5px] font-medium text-[#5B21B6] hover:bg-[#F1E6FC] transition-colors disabled:opacity-50"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
         <div className="rounded-[10px] border border-[#D8B4FE] bg-white p-2.5 focus-within:border-[#9B51E0] focus-within:ring-2 focus-within:ring-[#F4EDFC]">
           <textarea
             rows={2}

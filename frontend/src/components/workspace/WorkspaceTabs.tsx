@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   FileText,
   Users,
@@ -38,6 +38,7 @@ interface WorkspaceTabsProps {
 }
 
 export function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProps) {
+  const reducedMotion = useReducedMotion();
   return (
     <nav
       aria-label="Workspace sections"
@@ -61,7 +62,7 @@ export function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProps) {
             {active && (
               <motion.span
                 layoutId="workspace-tab-indicator"
-                transition={{ duration: 0.18 }}
+                transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#29252B]"
               />
             )}

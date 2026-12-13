@@ -64,6 +64,7 @@ export function PagesView({
   const [privateOpen, setPrivateOpen] = useState(true);
   const [sharedOpen, setSharedOpen] = useState(true);
   const [sortBy, setSortBy] = useState<"date" | "title">("date");
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   const [studioOpen, setStudioOpen] = useState(false);
@@ -113,18 +114,54 @@ export function PagesView({
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = pages.filter((p) =>
-      q
-        ? p.title.toLowerCase().includes(q) ||
-          p.headline.toLowerCase().includes(q) ||
-          p.embeddedFormTitle.toLowerCase().includes(q)
-        : true
-    );
+    const list = pages.filter((p) => {
+      if (statusFilter !== "all" && p.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.headline.toLowerCase().includes(q) ||
+        p.embeddedFormTitle.toLowerCase().includes(q)
+      );
+    });
     if (sortBy === "title") {
       return [...list].sort((a, b) => a.title.localeCompare(b.title));
     }
     return list;
-  }, [pages, searchQuery, sortBy]);
+  }, [pages, searchQuery, sortBy, statusFilter]);
+
+  const createFromTemplate = async (tpl: {
+    title: string;
+    headline: string;
+    subheadline: string;
+    ctaLabel: string;
+    themePreset: PageRecord["themePreset"];
+    heroLayout: PageRecord["heroLayout"];
+    highlights: string[];
+  }) => {
+    if (saving) return;
+    setSaving(true);
+    const presetMeta = THEME_PRESETS.find((t) => t.id === tpl.themePreset) || THEME_PRESETS[0];
+    try {
+      const created = await api.createPage({
+        title: tpl.title,
+        headline: tpl.headline,
+        subheadline: tpl.subheadline,
+        ctaLabel: tpl.ctaLabel,
+        embeddedFormId: forms[0]?.id || "",
+        themePreset: tpl.themePreset,
+        heroLayout: tpl.heroLayout,
+        accentColor: presetMeta.accent,
+        bgColor: presetMeta.bg,
+        highlights: tpl.highlights,
+      });
+      setPages((prev) => [created, ...prev]);
+      showToast(`Created "${created.title}" from template`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to create page");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const openCreateStudio = () => {
     setEditingPage(null);
@@ -384,6 +421,29 @@ export function PagesView({
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="hidden sm:flex h-[32px] items-center rounded-[7px] border border-[#E5E5E5] bg-white p-0.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "published", label: "Live" },
+                    { id: "draft", label: "Draft" },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStatusFilter(st.id)}
+                    className={`h-full rounded-[5px] px-2.5 text-[12px] transition-colors ${
+                      statusFilter === st.id
+                        ? "bg-[#EFEFEF] font-medium text-[#29252B]"
+                        : "text-[#666666] hover:text-[#29252B]"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() =>
@@ -432,7 +492,7 @@ export function PagesView({
               Loading pages...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center py-12">
+            <div className="flex-1 flex flex-col items-center justify-center py-10 gap-10">
               <div className="flex flex-col md:flex-row items-center gap-10 md:gap-12 max-w-[740px]">
                 <div className="max-w-[300px] text-left">
                   <h2 className="text-[22px] font-normal text-[#29252B] tracking-[-0.01em] leading-[28px]">
@@ -464,7 +524,7 @@ export function PagesView({
                 {/* Olive-Gold Preview Card */}
                 <div
                   aria-hidden="true"
-                  className="relative h-[222px] w-[336px] shrink-0 overflow-hidden rounded-[12px] p-4 shadow-sm"
+                  className="relative h-[222px] w-[336px] shrink-0 overflow-hidden rounded-[12px] p-4 shadow-md transition-transform duration-200 hover:-translate-y-0.5"
                   style={{
                     background:
                       "linear-gradient(135deg, #B9C73A 0%, #8A7A1C 52%, #685B10 100%)",
@@ -492,6 +552,62 @@ export function PagesView({
                       </span>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* 1-Click Starter Templates */}
+              <div className="w-full max-w-[740px]">
+                <p className="mb-2.5 text-[11.5px] font-medium text-[#666666]">
+                  Or start from a landing page template
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    {
+                      title: "Lead Capture Landing",
+                      headline: "Book a personalized demo in 60 seconds",
+                      subheadline: "Qualify leads and sync responses directly into your Contacts.",
+                      ctaLabel: "Get started",
+                      themePreset: "plum" as const,
+                      heroLayout: "split" as const,
+                      highlights: ["Instant lead routing", "Mobile-first conversational form", "Automated follow-ups"],
+                    },
+                    {
+                      title: "Product Waitlist Hub",
+                      headline: "Be first in line for early access",
+                      subheadline: "Collect beta signups with custom branding and view analytics.",
+                      ctaLabel: "Join waitlist",
+                      themePreset: "midnight" as const,
+                      heroLayout: "centered" as const,
+                      highlights: ["Shareable /p/ link", "Real-time signup counter", "Zero-code theme presets"],
+                    },
+                    {
+                      title: "Event Registration",
+                      headline: "Reserve your seat for our live workshop",
+                      subheadline: "Capture RSVPs, dietary needs, and session preferences.",
+                      ctaLabel: "Reserve spot",
+                      themePreset: "olive" as const,
+                      heroLayout: "split" as const,
+                      highlights: ["Embedded RSVP form", "Automated reminders", "CSV attendee export"],
+                    },
+                  ].map((tpl) => (
+                    <button
+                      key={tpl.title}
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void createFromTemplate(tpl)}
+                      className="group rounded-[10px] border border-[#E5E5E5] bg-white p-3.5 text-left transition-all hover:border-[#3C323F]/40 hover:shadow-sm disabled:opacity-60"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12.5px] font-medium text-[#29252B] group-hover:text-black">
+                          {tpl.title}
+                        </span>
+                        <Plus className="h-3.5 w-3.5 text-[#888888] group-hover:text-[#29252B]" />
+                      </div>
+                      <p className="mt-1 text-[11.5px] text-[#666666] line-clamp-2">
+                        {tpl.subheadline}
+                      </p>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
