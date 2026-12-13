@@ -48,6 +48,7 @@ import {
   VersionHistoryModal,
   FormSettingsModal,
 } from "@/components/builder/BuilderToolsModals";
+import { BuilderCopilotSidebar } from "@/components/builder/BuilderCopilotSidebar";
 import { FormMode } from "@/components/builder/LeftPagesPanel";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
@@ -93,6 +94,7 @@ function BuilderContent() {
   const [contactsSyncOpen, setContactsSyncOpen] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [modeSetupModal, setModeSetupModal] = useState<FormMode | null>(null);
+  const [copilotSidebarOpen, setCopilotSidebarOpen] = useState(true);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -518,7 +520,9 @@ function BuilderContent() {
         savedAt={savedAt}
         onRetrySave={() => void flushSave()}
         onNavigateWorkspace={() => {
-          void flushSave().then(() => router.push("/workspace"));
+          void flushSave().then((saved) => {
+            if (saved) router.push("/workspace");
+          });
         }}
         onPublishToggle={handlePublishToggle}
         onShareClick={handleShareClick}
@@ -543,6 +547,28 @@ function BuilderContent() {
       {/* Main 3-Panel Editor Body */}
       {activeTopTab === "content" ? (
         <div className="flex-1 flex min-h-0 p-[14px] gap-[14px] overflow-hidden">
+          <BuilderCopilotSidebar
+            open={copilotSidebarOpen}
+            onCollapse={() => setCopilotSidebarOpen(false)}
+            onRunCommand={async (cmd) => {
+              const res = await api.aiCopilot({
+                command: cmd,
+                questions: form.questions,
+                theme: form.theme,
+              });
+              scheduleAutosave({
+                ...form,
+                questions: res.questions,
+                theme: res.theme,
+              });
+              if (res.questions.length > form.questions.length) {
+                const last = res.questions[res.questions.length - 1];
+                setSelection({ kind: "question", id: last.id });
+              }
+              return res.summary;
+            }}
+          />
+
           <LeftPagesPanel
             questions={form.questions}
             selection={selection}
@@ -570,7 +596,7 @@ function BuilderContent() {
               });
               setSelection({ kind: "welcome" });
             }}
-            onOpenAiModal={() => setAiModalOpen(true)}
+            onOpenAiModal={() => setCopilotSidebarOpen(true)}
           />
 
           {/* Center Editor */}
@@ -639,9 +665,14 @@ function BuilderContent() {
               question={activeQuestion}
               selection={selection}
               welcome={welcome}
+              ending={ending}
               onUpdateWelcome={(patch) =>
                 handleUpdateTheme({ welcomeScreen: { ...welcome, ...patch } })
               }
+              onUpdateEnding={(patch) =>
+                handleUpdateTheme({ endingScreen: { ...ending, ...patch } })
+              }
+              onOpenSettings={() => setSettingsOpen(true)}
               onUpdateQuestion={handleUpdateQuestion}
               onUpdateChild={handleUpdateChild}
               onAddChild={handleAddChild}

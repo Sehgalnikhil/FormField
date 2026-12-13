@@ -1,0 +1,47 @@
+
+> frontend@0.1.0 build
+> next build
+
+▲ Next.js 16.5.1 (Turbopack)
+⚠ Warning: Next.js ignored package-lock.json in /Users/nikhilsehgal because it is outside the current Git repository (/Users/nikhilsehgal/arc).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 94ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 622ms
+  Running TypeScript ...
+  Finished TypeScript in 1699ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/15) ...
+  Generating static pages using 7 workers (3/15) 
+  Generating static pages using 7 workers (7/15) 
+  Generating static pages using 7 workers (11/15) 
+✓ Generating static pages using 7 workers (15/15) in 333ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├   /builder/[id]
+│ └ ◐ /builder/[id]
+├   /f/[slug]
+│ └ ◐ /f/[slug]
+├ ○ /mcp
+├   /p/[slug]
+│ └ ◐ /p/[slug]
+├   /results/[id]
+│ └ ◐ /results/[id]
+├ ○ /signup
+├ ○ /workspace
+├ ○ /workspace/contacts
+├ ○ /workspace/create
+├ ○ /workspace/integrations
+└ ○ /workspace/settings
+
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+

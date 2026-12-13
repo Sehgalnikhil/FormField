@@ -1,36 +1,17 @@
-# Test Report
+# Automated & Manual Test Report
 
-## 1. Backend Integration Tests (`backend/test_api.py`)
-Command:
-```bash
-cd /Users/nikhilsehgal/arc/backend && .venv/bin/python -m unittest test_api.py -v
-```
-Result (`Ran 4 tests in 0.117s — OK`):
-- `test_contacts_persistence`: **PASS**
-- `test_duplicate_remaps_ids_and_mcp_rpc`: **PASS**
-- `test_eight_mandatory_types_and_server_validation`: **PASS**
-- `test_full_form_and_response_lifecycle`: **PASS**
+## Executed Commands & Observed Outputs
 
-## 2. Frontend Lint & Production Build
-Command:
-```bash
-cd /Users/nikhilsehgal/arc/frontend && npm run lint && npm run build
-```
-Result: Exited `0` (**0 errors, 0 warnings**; `14/14` Next.js App Router routes built).
-
-## 3. Persistent Storage Restart Test (`FORMFIELD_DB_PATH` + `FORMFIELD_UPLOADS_DIR`)
-- Started `uvicorn` on port `8009` with isolated `/tmp/ff_persist_test` paths → created form, published, uploaded `proof.txt`, submitted response → terminated & restarted `uvicorn` → verified:
-  - `formSurvived: true`
-  - `responseSurvived: true`
-  - `fileSurvived: true`
-
-## 4. Playwright Browser E2E & Bonus Verification
-- **Serialized Autosave & Flush-on-Navigate (`builder/[id]/page.tsx`)**: Edited form title and immediately clicked `Forms` before 450ms debounce → `persistedTitle: "Autosave Flushed Final"`, `flushBeforeNavigatePassed: true`, `errors: []`.
-- **Bonus Features**:
-  - Conditional branching: `jumpedToBq3: true`
-  - Custom themes: `bg: "rgb(30, 41, 59)"`, `color: "rgb(248, 250, 252)"`, `fontFamily: "Georgia"`
-  - CSV export: `csvFormulaNeutralized: true` (`'=SUM(1,1)`), `csvUnicodePreserved: true`
-  - Partial responses & analytics: `partialCount: 1`, `completedCount: 1`, `completionRate: 100`
-  - File uploads: verified in persistence restart test (`fileSurvived: true`)
-  - Dark mode: verified in `/workspace` (`hoverBg: "rgb(53, 45, 60)"`)
-- **Public Respondent (`/f/fitco-lead-gen`, `/f/contact-sales`), Results (`/results/[id]`), Landing (`/`), MCP (`/mcp`)**: All verified with `0` console/page errors and `0` horizontal overflow at `1440×900` and `390×844`.
+| Suite / Check | Scope | Result | Notes |
+|---|---|---|---|
+| `python -m py_compile main.py database.py libsql_adapter.py storage.py ai_engine.py` | Backend syntax | `PASS` (exit 0) | All 5 Python modules compile cleanly |
+| `python -m unittest test_adapters.py -v` | Turso Hrana adapter, prod guards, Cloudinary signing | `PASS` (`4/4` OK in 0.574s) | Mock Hrana v2 server + env guards |
+| `FORMFIELD_TEST_API=http://127.0.0.1:8022 python test_api.py` | Form CRUD, publish, branching, validation, responses | `PASS` (`4/4` OK in 0.064s) | Runs against live FastAPI + SQLite |
+| Copilot Expand Regression (`POST /api/ai/copilot`) | Expand 1-question form to 8 questions | `PASS` (`COPILOT_EXPAND_8_OK`) | Verified on port `8023` |
+| SQLite Integrity (`PRAGMA integrity_check`, `foreign_key_check`) | `backend/typeform_clone.db` | `PASS` (`ok`, `0` FK errors) | All 10 tables & 5 custom indexes verified |
+| `npm run lint` (`frontend/`) | ESLint | `PASS` (`0` errors, `0` warnings) | Verified after final edit |
+| `npx tsc --noEmit` (`frontend/`) | TypeScript type check | `PASS` (`0` errors) | Verified after final edit |
+| `npm run build` (`frontend/`) | Next.js 16.5.1 production build | `PASS` (`15/15` routes) | Includes `/`, `/f/[slug]`, `/p/[slug]`, `/builder/[id]`, `/results/[id]`, `/workspace/*` |
+| Live Vercel Probe (`https://formfield-swart.vercel.app/`) | Production HTTP headers | `PASS` (`HTTP/2 200`) | Frontend reachable |
+| Live Render Probe (`https://formfield-1-v290.onrender.com/api/health`) | Production backend health | `PARTIAL` (`HTTP 200`, `database: sqlite, storage: local`) | Turso & Cloudinary env vars not yet set on Render |
+| Headless Playwright Browser E2E | Automated browser run | `UNVERIFIED` (`NO_PLAYWRIGHT`) | Playwright binary/package not installed in this environment |

@@ -11,7 +11,7 @@ import {
   MessageSquare,
   Lightbulb,
 } from "lucide-react";
-import { QuestionItem, QuestionType, WelcomeScreen } from "@/lib/api";
+import { EndingScreen, QuestionItem, QuestionType, WelcomeScreen } from "@/lib/api";
 import { QUESTION_TYPE_LIST, getQuestionTypeMeta } from "./questionTypes";
 import { EditorSelection } from "./LeftPagesPanel";
 import { MediaGalleryModal } from "./MediaGalleryModal";
@@ -52,7 +52,10 @@ interface RightSettingsPanelProps {
   question: QuestionItem | null;
   selection: EditorSelection;
   welcome?: WelcomeScreen;
+  ending?: EndingScreen;
   onUpdateWelcome?: (patch: Partial<WelcomeScreen>) => void;
+  onUpdateEnding?: (patch: Partial<EndingScreen>) => void;
+  onOpenSettings?: () => void;
   onUpdateQuestion: (id: string, patch: Partial<QuestionItem>) => void;
   onUpdateChild?: (parentId: string, childId: string, patch: Partial<QuestionItem>) => void;
   onAddChild?: (parentId: string) => void;
@@ -67,7 +70,10 @@ export function RightSettingsPanel({
   question,
   selection,
   welcome,
+  ending,
   onUpdateWelcome,
+  onUpdateEnding,
+  onOpenSettings,
   onUpdateQuestion,
   onUpdateChild,
   onAddChild,
@@ -77,6 +83,7 @@ export function RightSettingsPanel({
   onOpenComments,
   onOpenHelp,
 }: RightSettingsPanelProps) {
+  const [panelTab, setPanelTab] = useState<"question" | "form">("question");
   const [questionTab, setQuestionTab] = useState<"text" | "video">("text");
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [mediaModalTarget, setMediaModalTarget] = useState<"welcome" | "question" | null>(null);
@@ -255,6 +262,80 @@ export function RightSettingsPanel({
       aria-label="Question settings"
       className="hidden lg:flex flex-col w-[229px] shrink-0 h-full gap-[10px] overflow-y-auto"
     >
+      {/* Top Question | Form & Endings Switcher */}
+      <div className="grid grid-cols-2 border-b border-[#E5E5E5] bg-white px-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => setPanelTab("question")}
+          className={`py-2 text-[12px] font-medium border-b-2 transition-colors ${
+            panelTab === "question"
+              ? "border-[#29252B] text-[#29252B]"
+              : "border-transparent text-[#666666] hover:text-[#29252B]"
+          }`}
+        >
+          Question
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab("form")}
+          className={`py-2 text-[12px] font-medium border-b-2 transition-colors ${
+            panelTab === "form"
+              ? "border-[#29252B] text-[#29252B]"
+              : "border-transparent text-[#666666] hover:text-[#29252B]"
+          }`}
+        >
+          Form &amp; Endings
+        </button>
+      </div>
+
+      {panelTab === "form" ? (
+        <div className="flex-1 rounded-[12px] bg-[#F6F6F6] p-3 space-y-3 text-[12.5px]">
+          <p className="font-semibold text-[#29252B]">Thank You Screen</p>
+          <div>
+            <label className="block text-[11px] text-[#666666] mb-1">
+              Ending title
+            </label>
+            <input
+              type="text"
+              value={ending?.title || "Thank you for your response!"}
+              onChange={(e) => onUpdateEnding?.({ title: e.target.value })}
+              className="w-full rounded-[7px] border border-[#E2E2E4] bg-white px-2.5 py-1.5 text-[12px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#666666] mb-1">
+              Ending description
+            </label>
+            <textarea
+              rows={2}
+              value={ending?.description || ""}
+              onChange={(e) => onUpdateEnding?.({ description: e.target.value })}
+              className="w-full rounded-[7px] border border-[#E2E2E4] bg-white p-2 text-[12px]"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#666666] mb-1">
+              Button label
+            </label>
+            <input
+              type="text"
+              value={ending?.buttonText || "Submit another"}
+              onChange={(e) => onUpdateEnding?.({ buttonText: e.target.value })}
+              className="w-full rounded-[7px] border border-[#E2E2E4] bg-white px-2.5 py-1.5 text-[12px]"
+            />
+          </div>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="w-full rounded-[7px] border border-[#E2E2E4] bg-white py-1.5 text-[12px] font-medium text-[#29252B] hover:bg-[#EFEFEF]"
+            >
+              Open Form Settings
+            </button>
+          )}
+        </div>
+      ) : (
+      <>
       {/* Upper Question Panel (88px height) */}
       <div className="h-[88px] shrink-0 rounded-[12px] bg-[#F6F6F6] p-3 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2.5">
@@ -753,6 +834,8 @@ export function RightSettingsPanel({
         onClose={() => setMediaModalTarget(null)}
         onSelect={(url) => onUpdateQuestion(question.id, { mediaUrl: url })}
       />
+      </>
+      )}
     </aside>
   );
 }

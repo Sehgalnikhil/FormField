@@ -1,0 +1,10 @@
+PASS dark theme selection survives reload
+PASS failed save retains editor and draft
+PASS inline editing and persisted autosave
+PASS pointer reorder persisted
+PASS editor preview
+PASS builder publication
+PASS anonymous submission through public form
+PASS results view
+PASS individual response detail
+PASS eight public question controls and stored answers

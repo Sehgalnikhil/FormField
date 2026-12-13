@@ -1,10 +1,6 @@
-# UI/UX Audit
+# UI/UX Fidelity Audit
 
-## Visual & Interaction Fidelity
-- **Landing Page (`/`)**: Dark plum (`#2a222b`) / paper (`#faf9fb`) visual system, `Newsreader` + `Plus Jakarta Sans` typography, Wistia hero demo video (`t7cmlcvvv1` `1920×896`) with `"Tap for sound"` and center liquid-glass Play/Pause on hover/touch, scroll-linked 3D `useSpring` transforms, auto-scrolling customer stories (`SocialProofCarousel`), interactive MCP quick-connect drawer (`Header`), and functional AI form-generation assistant (`FloatingAssistantWidget`).
-- **Workspace (`/workspace`)**: 3-region Typeform shell with collapsible Formfield AI sidebar, organization menu, response allowance banner, 6 workspace tabs (`Forms`, `Contacts`, `Automations`, `Insights`, `Pages`, `Research Flow`), List/Grid toggle, and full dark-mode contrast fixes in `globals.css`.
-- **Form Builder (`/builder/[id]`)**: 3-panel layout (`Pages`, `CentralCanvas`, `RightSettingsPanel`), `dnd-kit` drag-and-drop, nested `Contact Info` groups, `Add form elements` modal, and publish modal.
-- **Respondent (`/f/[slug]`, `/f/contact-sales`)**: One-question-at-a-time full-screen conversational flow with progress bar, keyboard navigation (`Enter`), and backward-navigation answer preservation.
-
-## Verified Viewports
-- Desktop `1440×900` and Mobile `390×844` verified with `scrollWidth <= innerWidth` (`overflow: false`) and `0` console/page errors.
+- **Brand & Aesthetic:** Preserves Formfield branding with Typeform-inspired typography (`Plus Jakarta Sans` + display serif), neutral workspace surfaces (`#FFFFFF` / `#F6F6F6`, `#29252B` text, `#3B323F` primary buttons, `#E5E5E5` borders), and clean pastel question-type badges.
+- **Builder Parity:** Implements the 4-pane builder (`BuilderCopilotSidebar`, `LeftPagesPanel`, `CentralCanvas` + `EditorToolbar`, `RightSettingsPanel` with `Question | Form & Endings` tabs), plus `FormElementsModal` (3 tabs), `TurnResponsesToContactsModal`, `AccessibilityAuditModal`, `VersionHistoryModal`, `FormSettingsModal`, and `Lead qualification` / `Knowledge quiz` / `Match quiz` / `Classic` / `Card` / `Universal` modes.
+- **Respondent Parity (`/f/[slug]`):** Full-screen one-question-at-a-time conversational flow (plus Classic multi-question & Card modes), smooth Framer Motion transitions, keyboard shortcuts (`Enter`, `A–Z`, `Y/N`, `0–9` within rating bounds), progress bar, and configurable `showBranding` / `showNavigationArrows` / `showProgressBar`.
+- **Verification Limitation:** Automated Playwright visual screenshot diffing across viewports was not executed in this environment (`NO_PLAYWRIGHT`).

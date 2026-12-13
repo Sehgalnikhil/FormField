@@ -246,6 +246,25 @@ def copilot_edit_form(
         if len(next_qs) > 1:
             removed = next_qs.pop()
             return {"summary": f"Removed question \"{removed.get('title') or 'Untitled'}\".", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "expand" in lower or "8 questions" in lower or "more questions" in lower:
+        extras = [
+            {"type": "short_text", "title": "What is your full name?", "required": True, "options": []},
+            {"type": "email", "title": "What is your best email address?", "required": True, "options": []},
+            {"type": "multiple_choice", "title": "How did you hear about us?", "required": False, "options": ["Search", "Social media", "Friend / Colleague", "Event"]},
+            {"type": "rating", "title": "How satisfied are you with our onboarding?", "required": True, "options": ["1", "2", "3", "4", "5"]},
+            {"type": "yes_no", "title": "Would you like a follow-up call?", "required": False, "options": ["Yes", "No"]},
+            {"type": "number", "title": "How many people are on your team?", "required": False, "options": []},
+            {"type": "date", "title": "When are you hoping to launch?", "required": False, "options": []},
+            {"type": "long_text", "title": "Anything else we should know?", "required": False, "options": []},
+        ]
+        target_count = 8
+        idx = 0
+        while len(next_qs) < target_count and idx < len(extras):
+            item = dict(extras[idx])
+            item["id"] = _new_qid()
+            next_qs.append(item)
+            idx += 1
+        return {"summary": f"Expanded form to {len(next_qs)} questions.", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
     if "contact" in lower:
         contact_group = {
             "id": _new_qid(),
