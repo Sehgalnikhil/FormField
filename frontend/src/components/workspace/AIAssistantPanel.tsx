@@ -188,7 +188,7 @@ export function AIAssistantPanel({
       </div>
 
       {/* Header */}
-      <div ref={menuRef} className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-[#F1EFF7] bg-white/90 backdrop-blur-xs">
+      <div ref={menuRef} className="relative z-30 flex items-center justify-between px-4 py-3 border-b border-[#F1EFF7] bg-white/90 backdrop-blur-xs">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[#7C3AED]" aria-hidden="true" />
           <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#191919]">
@@ -235,24 +235,27 @@ export function AIAssistantPanel({
         </div>
 
         {menuOpen && (
-          <div className="absolute right-3 top-11 z-20 w-52 rounded-[10px] border border-[#E5E5E5] bg-white p-1.5 shadow-md text-[12.5px]">
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            className="absolute right-3 top-11 z-50 w-52 rounded-[12px] border border-[#EAE8F2] bg-white p-1.5 shadow-[0_12px_32px_rgba(25,25,25,0.14)] text-[12.5px]"
+          >
             <button
               type="button"
               onClick={() => {
-                sendMessage("Build a lead generation form for my business, FitCo");
+                void sendMessage("Build a lead generation form for my business, FitCo");
                 setMenuOpen(false);
               }}
-              className="w-full rounded px-2.5 py-1.5 text-left hover:bg-[#F6F6F6]"
+              className="w-full rounded-[8px] px-2.5 py-2 text-left text-[#191919] hover:bg-[#F6F6F6] transition-colors"
             >
               Try FitCo lead prompt
             </button>
             <button
               type="button"
               onClick={() => {
-                sendMessage("Create a quarterly customer feedback survey");
+                void sendMessage("Create a quarterly customer feedback survey");
                 setMenuOpen(false);
               }}
-              className="w-full rounded px-2.5 py-1.5 text-left hover:bg-[#F6F6F6]"
+              className="w-full rounded-[8px] px-2.5 py-2 text-left text-[#191919] hover:bg-[#F6F6F6] transition-colors"
             >
               Try feedback survey prompt
             </button>
@@ -269,7 +272,7 @@ export function AIAssistantPanel({
                   onClearChat?.();
                   setMenuOpen(false);
                 }}
-                className="w-full rounded px-2.5 py-1.5 text-left text-rose-600 hover:bg-rose-50"
+                className="w-full rounded-[8px] px-2.5 py-2 text-left font-medium text-rose-500 hover:bg-rose-500/10 transition-colors"
               >
                 Clear conversation
               </button>
