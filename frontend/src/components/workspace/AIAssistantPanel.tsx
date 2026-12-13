@@ -12,6 +12,11 @@ import {
   Plus,
   Send,
   Loader2,
+  Zap,
+  FileText,
+  FlaskConical,
+  ArrowRight,
+  AtSign,
 } from "lucide-react";
 
 export interface AIChatMessage {
@@ -170,13 +175,22 @@ export function AIAssistantPanel({
       exit={prefersReducedMotion ? undefined : { opacity: 0, x: -12 }}
       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Formfield AI Assistant"
-      className="hidden md:flex flex-col justify-between w-[288px] shrink-0 h-full rounded-[12px] border border-[#E6DAF5] bg-white overflow-hidden"
+      className="relative hidden md:flex flex-col justify-between w-[296px] shrink-0 h-full rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden"
     >
+      {/* Soft Lavender Ambient Wave Background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] overflow-hidden"
+      >
+        <div className="absolute -bottom-12 -left-10 h-64 w-64 rounded-full bg-[#EFE7FF]/70 blur-3xl" />
+        <div className="absolute bottom-16 -right-10 h-56 w-56 rounded-full bg-[#F5EBFF]/75 blur-3xl" />
+      </div>
+
       {/* Header */}
-      <div ref={menuRef} className="relative flex items-center justify-between px-4 py-3 border-b border-[#F2ECF9]">
-        <div className="flex items-center gap-1.5">
-          <Sparkles className="h-4 w-4 text-[#8F43EE]" aria-hidden="true" />
-          <span className="text-[13.5px] font-medium text-[#29252B]">
+      <div ref={menuRef} className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-[#F1EFF7] bg-white/90 backdrop-blur-xs">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-[#7C3AED]" aria-hidden="true" />
+          <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#191919]">
             Formfield AI
           </span>
         </div>
@@ -239,29 +253,77 @@ export function AIAssistantPanel({
 
       {/* Onboarding OR Preserved Conversation */}
       {messages.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center px-5 text-center">
-          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F4EDFC] text-[#8F43EE]">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <h2 className="mt-3 text-[15px] font-medium text-[#29252B]">
-            What do you want to achieve?
-          </h2>
-          <p className="mt-1.5 text-[13px] leading-[1.45] text-[#666666]">
-            Describe a form to build or ask about your workspace forms,
-            responses, and contacts.
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              void sendMessage("Build a lead generation form for my business, FitCo")
+        <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-4 text-center">
+          {/* Glowing 3D Lavender/Violet Orb */}
+          <motion.div
+            aria-hidden="true"
+            animate={
+              prefersReducedMotion
+                ? undefined
+                : { scale: [1, 1.035, 1] }
             }
-            className="mt-4 rounded-[8px] border border-[#E2E1E6] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#29252B] shadow-2xs transition-colors hover:border-[#CBB4EA] hover:bg-[#FBF8FE]"
+            transition={{
+              repeat: Infinity,
+              duration: 4.5,
+              ease: "easeInOut",
+            }}
+            className="relative flex h-[88px] w-[88px] items-center justify-center rounded-full shadow-[0_14px_34px_rgba(124,58,237,0.22)]"
+            style={{
+              background:
+                "radial-gradient(circle at 46% 42%, #7C3AED 0%, #A855F7 32%, #E9D5FF 68%, #FFFFFF 100%)",
+            }}
           >
-            Help me get started
-          </button>
+            <span className="absolute inset-[5px] rounded-full border border-white/55" />
+          </motion.div>
+
+          <h2 className="mt-4 text-[20px] font-bold tracking-[-0.025em] leading-[1.2] text-[#191919]">
+            Build forms faster
+            <br />
+            with Formfield AI
+          </h2>
+          <p className="mt-2 max-w-[235px] text-[12.5px] leading-[1.45] text-[#6B6670]">
+            Describe your form, and I&apos;ll create a complete, editable
+            version for you in seconds.
+          </p>
+
+          <div className="mt-5 w-full space-y-2">
+            {[
+              {
+                label: "Create a lead generation form",
+                prompt: "Create a lead generation form for my business",
+                icon: <Zap className="h-4 w-4 text-[#7C3AED]" />,
+              },
+              {
+                label: "Build a customer feedback survey",
+                prompt: "Build a customer feedback survey",
+                icon: <FileText className="h-4 w-4 text-[#7C3AED]" />,
+              },
+              {
+                label: "Make an event registration form",
+                prompt: "Make an event registration form",
+                icon: <FlaskConical className="h-4 w-4 text-[#7C3AED]" />,
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={generating}
+                onClick={() => void sendMessage(item.prompt)}
+                className="group flex w-full items-center justify-between gap-2 rounded-[11px] border border-[#EAE8F2] bg-white/95 px-3 py-2.5 text-left shadow-[0_1px_3px_rgba(25,25,25,0.03)] transition-all hover:border-[#CFC4EE] hover:shadow-[0_4px_12px_rgba(124,58,237,0.08)] disabled:opacity-50"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate text-[12.5px] font-medium text-[#191919]">
+                    {item.label}
+                  </span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B6670] transition-transform group-hover:translate-x-0.5 group-hover:text-[#191919]" />
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto px-3.5 py-4 flex flex-col justify-end space-y-2.5">
+        <div className="relative z-10 flex-1 overflow-y-auto px-3.5 py-4 flex flex-col justify-end space-y-2.5">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -309,8 +371,8 @@ export function AIAssistantPanel({
       )}
 
       {/* Bottom-Fixed Prompt Composer */}
-      <form onSubmit={handleSubmit} className="p-3">
-        <div className="mb-2 flex flex-wrap gap-1">
+      <form onSubmit={handleSubmit} className="relative z-10 p-3 pt-1.5">
+        <div className="mb-2 flex flex-wrap gap-1.5">
           {[
             { label: "Workspace stats", prompt: "Summarize my workspace forms and responses" },
             { label: "Hiring form", prompt: "Build a candidate application form" },
@@ -321,13 +383,13 @@ export function AIAssistantPanel({
               type="button"
               disabled={generating}
               onClick={() => void sendMessage(chip.prompt)}
-              className="rounded-full border border-[#E6DAF5] bg-[#FAF6FE] px-2 py-0.5 text-[10.5px] font-medium text-[#5B21B6] hover:bg-[#F1E6FC] transition-colors disabled:opacity-50"
+              className="rounded-[8px] border border-[#EAE8F2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#5B21B6] shadow-2xs hover:border-[#D5CCF0] hover:bg-[#FAF7FF] transition-colors disabled:opacity-50"
             >
               {chip.label}
             </button>
           ))}
         </div>
-        <div className="rounded-[10px] border border-[#D8B4FE] bg-white p-2.5 focus-within:border-[#9B51E0] focus-within:ring-2 focus-within:ring-[#F4EDFC]">
+        <div className="rounded-[14px] border border-[#E6E2F0] bg-white p-3 shadow-[0_2px_10px_rgba(25,25,25,0.04)] focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/15">
           <textarea
             rows={2}
             value={prompt}
@@ -338,51 +400,51 @@ export function AIAssistantPanel({
                 handleSubmit(e);
               }
             }}
-            placeholder="Ask Formfield AI..."
+            placeholder="Ask Formfield AI anything..."
             aria-label="Template prompt input"
-            className="w-full resize-none bg-transparent text-[13px] leading-[1.4] text-[#29252B] placeholder:text-[#8E8A94] focus:outline-none"
+            className="w-full resize-none bg-transparent text-[12.5px] leading-[1.45] text-[#191919] placeholder:text-[#8E8A96] focus:outline-none"
           />
-          <div className="mt-1.5 flex items-center justify-between text-[#666666]">
-            <div className="flex items-center gap-1">
+          <div className="mt-2 flex items-center justify-between text-[#55525B]">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
                   setPrompt("Build a lead generation form for FitCo")
                 }
                 aria-label="Insert sample prompt"
-                className="rounded p-1 hover:bg-black/5"
+                className="rounded-md p-1 hover:bg-black/5 hover:text-[#191919] transition-colors"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={handleVoiceInput}
                 aria-label="Voice dictation"
                 title={listening ? "Listening..." : "Dictate prompt"}
-                className={`rounded p-1 hover:bg-black/5 ${listening ? "text-[#8F43EE]" : ""}`}
+                className={`rounded-md p-1 hover:bg-black/5 hover:text-[#191919] transition-colors ${listening ? "text-[#7C3AED]" : ""}`}
               >
-                <Mic className="h-3.5 w-3.5" />
+                <Mic className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
-                aria-label="Prompt options"
-                className="rounded p-1 hover:bg-black/5"
+                aria-label="Mention or prompt options"
+                className="rounded-md p-1 hover:bg-black/5 hover:text-[#191919] transition-colors"
               >
-                <MoreHorizontal className="h-3.5 w-3.5" />
+                <AtSign className="h-4 w-4" />
               </button>
             </div>
             <button
               type="submit"
               disabled={!prompt.trim() || generating}
               aria-label="Send message to Formfield AI"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#3C323F] text-white transition-opacity hover:bg-[#29252B] disabled:opacity-35"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#7C3AED] text-white shadow-xs transition-all hover:bg-[#6D28D9] active:scale-[0.97] disabled:opacity-45"
             >
-              <Send className="h-3 w-3" />
+              <Send className="h-3.5 w-3.5" />
             </button>
           </div>
           {voiceNote && (
-            <p className="mt-1.5 text-[11px] text-[#8F43EE]">{voiceNote}</p>
+            <p className="mt-1.5 text-[11px] text-[#7C3AED]">{voiceNote}</p>
           )}
         </div>
       </form>
