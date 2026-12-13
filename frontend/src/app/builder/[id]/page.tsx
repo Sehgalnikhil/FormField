@@ -80,7 +80,10 @@ function BuilderContent() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<DemoSession | null>(null);
 
-  const [activeTopTab, setActiveTopTab] = useState<BuilderTopTab>("content");
+  const tabParam = searchParams.get("tab");
+  const initialTab: BuilderTopTab =
+    tabParam === "workflow" || tabParam === "connect" ? tabParam : "content";
+  const [activeTopTab, setActiveTopTab] = useState<BuilderTopTab>(initialTab);
   const [selection, setSelection] = useState<EditorSelection>({
     kind: "question",
     id: "",
