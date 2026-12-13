@@ -311,7 +311,7 @@ export function PagesView({
           <button
             type="button"
             onClick={openCreateStudio}
-            className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13px] font-medium text-white hover:bg-[#29252B] transition-colors"
+            className="flex h-[38px] w-full items-center justify-center gap-1.5 rounded-[9px] bg-[#29252B] px-3 text-[13px] font-semibold text-white shadow-xs hover:bg-[#3C323F] transition-all"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Create page</span>
@@ -407,7 +407,7 @@ export function PagesView({
           {/* Workspace Header */}
           <div className="flex h-[56px] items-center justify-between border-b border-[#E5E5E5] pb-3.5 shrink-0">
             <div className="flex items-center gap-3">
-              <h1 className="text-[24px] font-semibold text-[#29252B] tracking-[-0.025em]">
+              <h1 className="text-[24px] font-bold text-[#191919] tracking-[-0.025em]">
                 {workspaceName} Pages
               </h1>
               <button
@@ -492,75 +492,100 @@ export function PagesView({
               Loading pages...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center py-10 gap-10">
-              <div className="flex flex-col md:flex-row items-center gap-10 md:gap-12 max-w-[740px]">
-                <div className="max-w-[300px] text-left">
-                  <h2 className="text-[22px] font-normal text-[#29252B] tracking-[-0.01em] leading-[28px]">
+            <div className="flex-1 flex flex-col items-center justify-center py-8 sm:py-12 gap-10">
+              <div className="grid w-full max-w-[860px] grid-cols-1 md:grid-cols-12 items-center gap-8 md:gap-10 rounded-[20px] border border-[#EAEAEF] bg-[#FAFAFB] p-6 sm:p-9 shadow-[0_4px_20px_rgba(25,25,25,0.03)]">
+                <div className="md:col-span-6 text-left">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E7D8FA] bg-[#F5EEFD] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7C3AED]">
+                    Pages Studio
+                  </span>
+                  <h2 className="mt-3 text-[28px] sm:text-[32px] font-bold text-[#191919] tracking-[-0.03em] leading-[1.15]">
                     Build on-brand webpages in seconds
                   </h2>
-                  <p className="mt-2.5 text-[13px] leading-[19px] text-[#555555]">
+                  <p className="mt-3 text-[14px] leading-relaxed text-[#666666]">
                     Create landing pages to host your form, customize layout and
                     themes, and publish to a shareable URL.
                   </p>
-                  <button
-                    type="button"
-                    onClick={openCreateStudio}
-                    className="mt-5 inline-flex h-[34px] items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#29252B] transition-colors"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Create landing page</span>
-                  </button>
-                  <p className="mt-3.5 text-[12px] text-[#555555]">
+                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={openCreateStudio}
+                      className="inline-flex h-[40px] items-center gap-2 rounded-[10px] bg-[#6D28D9] px-4.5 text-[13px] font-semibold text-white shadow-[0_3px_12px_rgba(109,40,217,0.26)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Create landing page</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setLearnOpen(true)}
-                      className="underline hover:text-[#29252B]"
+                      className="inline-flex h-[40px] items-center rounded-[10px] border border-[#E5E5E5] bg-white px-3.5 text-[12.5px] font-medium text-[#29252B] hover:bg-[#F5F5F7] transition-colors"
                     >
                       Learn more about Pages
                     </button>
-                  </p>
+                  </div>
                 </div>
 
-                {/* Olive-Gold Preview Card */}
+                {/* Browser-Framed Landing Page Preview */}
                 <div
                   aria-hidden="true"
-                  className="relative h-[222px] w-[336px] shrink-0 overflow-hidden rounded-[12px] p-4 shadow-md transition-transform duration-200 hover:-translate-y-0.5"
+                  className="md:col-span-6 overflow-hidden rounded-[16px] border border-[#2F2538]/20 shadow-[0_16px_40px_rgba(25,25,25,0.14)] transition-transform duration-300 hover:-translate-y-1"
                   style={{
                     background:
-                      "linear-gradient(135deg, #B9C73A 0%, #8A7A1C 52%, #685B10 100%)",
+                      "linear-gradient(140deg, #2A1B3D 0%, #4C2A75 55%, #6D28D9 100%)",
                   }}
                 >
-                  <div className="h-full w-full rounded-[8px] border border-white/25 bg-white/10 p-3 backdrop-blur-[2px]">
-                    <div className="flex items-center justify-between text-white/95">
-                      <span className="text-[9px] font-semibold italic tracking-tight">
-                        FormField Page
-                      </span>
-                      <div className="flex items-center gap-2 text-[6.5px] text-white/80">
-                        <span>Overview</span>
-                        <span>Form</span>
-                      </div>
+                  <div className="flex items-center justify-between border-b border-white/10 bg-black/20 px-3.5 py-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-white/30" />
+                      <span className="h-2 w-2 rounded-full bg-white/30" />
+                      <span className="h-2 w-2 rounded-full bg-white/30" />
                     </div>
-                    <div className="mt-4 space-y-1.5 text-white">
-                      <p className="text-[12px] font-medium leading-tight">
-                        Host your form on a custom landing page
-                      </p>
-                      <p className="text-[8.5px] opacity-80">
-                        Live embeds, theme presets, and view analytics.
-                      </p>
-                      <span className="mt-2 inline-block rounded bg-[#D9F959] px-2 py-0.5 text-[8px] font-semibold text-[#29252B]">
-                        Get matched →
-                      </span>
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-white/80">
+                      formfield.app/p/your-page
+                    </span>
+                    <span className="w-8" />
+                  </div>
+                  <div className="p-5 sm:p-6">
+                    <div className="rounded-[12px] border border-white/15 bg-white/10 p-4 backdrop-blur-[4px]">
+                      <div className="flex items-center justify-between text-white/90">
+                        <span className="text-[11px] font-semibold tracking-tight">
+                          Formfield Page
+                        </span>
+                        <div className="flex items-center gap-2.5 text-[10px] text-white/70">
+                          <span>Overview</span>
+                          <span>Form</span>
+                          <span>Analytics</span>
+                        </div>
+                      </div>
+                      <div className="mt-4 space-y-2 text-white">
+                        <p className="text-[16px] font-bold tracking-[-0.02em] leading-snug">
+                          Host your form on a custom landing page
+                        </p>
+                        <p className="text-[11.5px] leading-relaxed text-white/80">
+                          Live embeds, curated theme presets, and real-time conversion tracking.
+                        </p>
+                        <div className="pt-2 flex items-center gap-2">
+                          <span className="inline-flex items-center rounded-[7px] bg-[#D9F959] px-3 py-1 text-[11px] font-semibold text-[#191919]">
+                            Get matched →
+                          </span>
+                          <span className="inline-flex items-center rounded-[7px] border border-white/25 bg-white/10 px-2.5 py-1 text-[10.5px] font-medium text-white/90">
+                            Live embed
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* 1-Click Starter Templates */}
-              <div className="w-full max-w-[740px]">
-                <p className="mb-2.5 text-[11.5px] font-medium text-[#666666]">
-                  Or start from a landing page template
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="w-full max-w-[860px]">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-[12.5px] font-semibold uppercase tracking-[0.05em] text-[#666666]">
+                    Or start from a landing page template
+                  </p>
+                  <span className="text-[12px] text-[#888888]">1-click publish ready</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {[
                     {
                       title: "Lead Capture Landing",
@@ -570,6 +595,8 @@ export function PagesView({
                       themePreset: "plum" as const,
                       heroLayout: "split" as const,
                       highlights: ["Instant lead routing", "Mobile-first conversational form", "Automated follow-ups"],
+                      swatch: "from-[#4C2A75] to-[#7C3AED]",
+                      badge: "Lead Gen",
                     },
                     {
                       title: "Product Waitlist Hub",
@@ -579,6 +606,8 @@ export function PagesView({
                       themePreset: "midnight" as const,
                       heroLayout: "centered" as const,
                       highlights: ["Shareable /p/ link", "Real-time signup counter", "Zero-code theme presets"],
+                      swatch: "from-[#18181B] to-[#3F3F46]",
+                      badge: "Launch",
                     },
                     {
                       title: "Event Registration",
@@ -588,6 +617,8 @@ export function PagesView({
                       themePreset: "olive" as const,
                       heroLayout: "split" as const,
                       highlights: ["Embedded RSVP form", "Automated reminders", "CSV attendee export"],
+                      swatch: "from-[#685B10] to-[#B9C73A]",
+                      badge: "Events",
                     },
                   ].map((tpl) => (
                     <button
@@ -595,17 +626,27 @@ export function PagesView({
                       type="button"
                       disabled={saving}
                       onClick={() => void createFromTemplate(tpl)}
-                      className="group rounded-[10px] border border-[#E5E5E5] bg-white p-3.5 text-left transition-all hover:border-[#3C323F]/40 hover:shadow-sm disabled:opacity-60"
+                      className="group flex flex-col justify-between rounded-[14px] border border-[#E5E5E5] bg-white p-4 text-left shadow-[0_1px_3px_rgba(25,25,25,0.03)] transition-all hover:border-[#8F43EE] hover:shadow-[0_6px_18px_rgba(143,67,238,0.08)] disabled:opacity-60"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[12.5px] font-medium text-[#29252B] group-hover:text-black">
-                          {tpl.title}
-                        </span>
-                        <Plus className="h-3.5 w-3.5 text-[#888888] group-hover:text-[#29252B]" />
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-block h-2.5 w-10 rounded-full bg-gradient-to-r ${tpl.swatch}`}
+                          />
+                          <span className="rounded-md bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-semibold text-[#555555]">
+                            {tpl.badge}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#191919] group-hover:text-[#6D28D9] transition-colors">
+                            {tpl.title}
+                          </span>
+                          <Plus className="h-4 w-4 shrink-0 text-[#888888] group-hover:text-[#6D28D9]" />
+                        </div>
+                        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#666666] line-clamp-2">
+                          {tpl.subheadline}
+                        </p>
                       </div>
-                      <p className="mt-1 text-[11.5px] text-[#666666] line-clamp-2">
-                        {tpl.subheadline}
-                      </p>
                     </button>
                   ))}
                 </div>
