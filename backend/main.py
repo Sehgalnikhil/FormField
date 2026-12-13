@@ -181,6 +181,24 @@ class ContactUpdate(BaseModel):
     listName: Optional[str] = None
 
 
+class AutomationCreate(BaseModel):
+    name: str = ""
+    triggerType: Literal["form_submission", "contact_created", "scheduled"] = "form_submission"
+    formId: str = ""
+    actionType: Literal["send_email", "send_sms", "add_contact", "webhook"] = "send_email"
+    config: Dict[str, Any] = Field(default_factory=dict)
+    active: bool = True
+
+
+class AutomationUpdate(BaseModel):
+    name: Optional[str] = None
+    triggerType: Optional[Literal["form_submission", "contact_created", "scheduled"]] = None
+    formId: Optional[str] = None
+    actionType: Optional[Literal["send_email", "send_sms", "add_contact", "webhook"]] = None
+    config: Optional[Dict[str, Any]] = None
+    active: Optional[bool] = None
+
+
 def slugify(text: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return base or "form"
@@ -1155,6 +1173,22 @@ def submit_response(slug: str, payload: ResponseSubmit):
                 )
 
         conn.commit()
+        _execute_automations_for_trigger(
+            conn,
+            "form_submission",
+            form["id"],
+            {
+                "event": "form_submission",
+                "formId": form["id"],
+                "formTitle": form["title"],
+                "slug": form["slug"],
+                "responseId": resp_id,
+                "email": email_val,
+                "name": derived_name if email_val else "",
+                "answers": answers,
+            },
+        )
+        conn.commit()
 
         webhook_url = (json.loads(form["theme"]).get("webhookUrl") or "").strip() if form["theme"] else ""
         if webhook_url.startswith(("http://", "https://")):
@@ -1248,6 +1282,19 @@ def create_contact(payload: ContactCreate):
                 list_clean,
                 now,
             ),
+        )
+        conn.commit()
+        _execute_automations_for_trigger(
+            conn,
+            "contact_created",
+            "",
+            {
+                "event": "contact_created",
+                "contactId": cid,
+                "email": email_clean,
+                "name": name_clean,
+                "listName": list_clean,
+            },
         )
         conn.commit()
         return {
@@ -1350,6 +1397,240 @@ def delete_contact(contact_id: str):
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Contact not found")
         return {"deleted": True, "id": contact_id}
+    finally:
+        conn.close()
+
+
+def _execute_single_automation(
+    conn: Any, auto_row: Any, context: Dict[str, Any], is_test: bool = False
+) -> Dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    cfg = json.loads(auto_row["config"] or "{}")
+    action = auto_row["action_type"]
+    status = "success"
+    summary = ""
+
+    if action == "webhook":
+        wh_url = str(cfg.get("webhookUrl") or "").strip()
+        if wh_url.startswith(("http://", "https://")):
+            body = json.dumps(
+                {
+                    "automationId": auto_row["id"],
+                    "automationName": auto_row["name"],
+                    "test": is_test,
+                    "triggeredAt": now,
+                    "context": context,
+                }
+            ).encode("utf-8")
+
+            def _post_auto_webhook(u: str, b: bytes) -> None:
+                try:
+                    req = urllib.request.Request(
+                        u, data=b, headers={"Content-Type": "application/json"}, method="POST"
+                    )
+                    urllib.request.urlopen(req, timeout=5).read()
+                except Exception:
+                    pass
+
+            threading.Thread(target=_post_auto_webhook, args=(wh_url, body), daemon=True).start()
+            summary = f"Dispatched webhook POST to {wh_url}"
+        else:
+            status = "skipped"
+            summary = "Webhook URL not configured (skipped)"
+    elif action == "add_contact":
+        target_list = str(cfg.get("listName") or "Prospect List").strip() or "Prospect List"
+        email = str(context.get("email") or "").strip()
+        name = str(context.get("name") or "").strip() or "Automation Contact"
+        if email and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            existing = conn.execute(
+                "SELECT id FROM contacts WHERE LOWER(email) = LOWER(?)", (email,)
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    "UPDATE contacts SET list_name = ? WHERE id = ?",
+                    (target_list, existing["id"]),
+                )
+                summary = f"Updated {email} to list '{target_list}'"
+            else:
+                conn.execute(
+                    "INSERT INTO contacts (id, name, email, source, list_name, created_at) VALUES (?, ?, ?, 'form', ?, ?)",
+                    (f"contact-{uuid.uuid4().hex[:8]}", name, email, target_list, now),
+                )
+                summary = f"Added {email} to list '{target_list}'"
+        else:
+            summary = f"Test run ready for list '{target_list}' (no email in payload)"
+    elif action == "send_email":
+        recipient = str(cfg.get("recipientEmail") or context.get("email") or "respondent").strip()
+        summary = f"Logged follow-up email to {recipient} (simulated — no SMTP configured)"
+    elif action == "send_sms":
+        summary = "Logged SMS follow-up (simulated — no SMS gateway configured)"
+    else:
+        summary = f"Executed action '{action}'"
+
+    log_id = f"alog-{uuid.uuid4().hex[:8]}"
+    conn.execute(
+        "INSERT INTO automation_logs (id, automation_id, status, summary, created_at) VALUES (?, ?, ?, ?, ?)",
+        (log_id, auto_row["id"], status, summary, now),
+    )
+    conn.execute(
+        "UPDATE automations SET runs = runs + 1, last_run_at = ? WHERE id = ?",
+        (now, auto_row["id"]),
+    )
+    return {
+        "id": log_id,
+        "status": status,
+        "summary": summary,
+        "createdAt": now,
+    }
+
+
+def _execute_automations_for_trigger(
+    conn: Any, trigger_type: str, form_id: str, context: Dict[str, Any]
+) -> None:
+    rows = conn.execute(
+        """
+        SELECT * FROM automations
+        WHERE active = 1 AND trigger_type = ?
+          AND (form_id = '' OR form_id = ?)
+        """,
+        (trigger_type, form_id),
+    ).fetchall()
+    for row in rows:
+        _execute_single_automation(conn, row, context, is_test=False)
+
+
+def _row_to_automation(conn: Any, row: Any) -> Dict[str, Any]:
+    form_title = ""
+    if row["form_id"]:
+        f = conn.execute("SELECT title FROM forms WHERE id = ?", (row["form_id"],)).fetchone()
+        if f:
+            form_title = f["title"]
+    logs = conn.execute(
+        "SELECT id, status, summary, created_at FROM automation_logs WHERE automation_id = ? ORDER BY created_at DESC LIMIT 5",
+        (row["id"],),
+    ).fetchall()
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "triggerType": row["trigger_type"],
+        "formId": row["form_id"],
+        "formTitle": form_title or "All forms",
+        "actionType": row["action_type"],
+        "config": json.loads(row["config"] or "{}"),
+        "active": bool(row["active"]),
+        "runs": row["runs"],
+        "lastRunAt": row["last_run_at"],
+        "createdAt": row["created_at"],
+        "logs": [
+            {
+                "id": l["id"],
+                "status": l["status"],
+                "summary": l["summary"],
+                "createdAt": l["created_at"],
+            }
+            for l in logs
+        ],
+    }
+
+
+@app.get("/api/automations")
+def list_automations():
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT * FROM automations ORDER BY created_at DESC").fetchall()
+        return [_row_to_automation(conn, r) for r in rows]
+    finally:
+        conn.close()
+
+
+@app.post("/api/automations", status_code=201)
+def create_automation(payload: AutomationCreate):
+    conn = get_connection()
+    try:
+        aid = f"auto-{uuid.uuid4().hex[:8]}"
+        now = datetime.now(timezone.utc).isoformat()
+        name = payload.name.strip() or f"{payload.triggerType.replace('_', ' ').title()} -> {payload.actionType}"
+        conn.execute(
+            """
+            INSERT INTO automations (id, name, trigger_type, form_id, action_type, config, active, runs, last_run_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, '', ?)
+            """,
+            (
+                aid,
+                name,
+                payload.triggerType,
+                payload.formId.strip(),
+                payload.actionType,
+                json.dumps(payload.config or {}),
+                1 if payload.active else 0,
+                now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM automations WHERE id = ?", (aid,)).fetchone()
+        return _row_to_automation(conn, row)
+    finally:
+        conn.close()
+
+
+@app.put("/api/automations/{auto_id}")
+def update_automation(auto_id: str, payload: AutomationUpdate):
+    conn = get_connection()
+    try:
+        existing = conn.execute("SELECT * FROM automations WHERE id = ?", (auto_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Automation not found")
+        name = payload.name.strip() if payload.name is not None else existing["name"]
+        trigger_type = payload.triggerType if payload.triggerType is not None else existing["trigger_type"]
+        form_id = payload.formId.strip() if payload.formId is not None else existing["form_id"]
+        action_type = payload.actionType if payload.actionType is not None else existing["action_type"]
+        config = json.dumps(payload.config) if payload.config is not None else existing["config"]
+        active = (1 if payload.active else 0) if payload.active is not None else existing["active"]
+
+        conn.execute(
+            """
+            UPDATE automations
+            SET name = ?, trigger_type = ?, form_id = ?, action_type = ?, config = ?, active = ?
+            WHERE id = ?
+            """,
+            (name, trigger_type, form_id, action_type, config, active, auto_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM automations WHERE id = ?", (auto_id,)).fetchone()
+        return _row_to_automation(conn, row)
+    finally:
+        conn.close()
+
+
+@app.post("/api/automations/{auto_id}/run")
+def run_automation(auto_id: str):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM automations WHERE id = ?", (auto_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Automation not found")
+        log = _execute_single_automation(
+            conn,
+            row,
+            {"event": "manual_test", "formId": row["form_id"]},
+            is_test=True,
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM automations WHERE id = ?", (auto_id,)).fetchone()
+        return {"automation": _row_to_automation(conn, updated), "log": log}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/automations/{auto_id}")
+def delete_automation(auto_id: str):
+    conn = get_connection()
+    try:
+        cur = conn.execute("DELETE FROM automations WHERE id = ?", (auto_id,))
+        conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Automation not found")
+        return {"deleted": True, "id": auto_id}
     finally:
         conn.close()
 

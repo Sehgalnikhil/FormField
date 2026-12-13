@@ -134,6 +134,29 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_uploads_scope_form_name ON uploads(scope, form_id, stored_name);
+
+            CREATE TABLE IF NOT EXISTS automations (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                trigger_type TEXT NOT NULL,
+                form_id TEXT NOT NULL DEFAULT '',
+                action_type TEXT NOT NULL,
+                config TEXT NOT NULL DEFAULT '{}',
+                active INTEGER NOT NULL DEFAULT 1,
+                runs INTEGER NOT NULL DEFAULT 0,
+                last_run_at TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS automation_logs (
+                id TEXT PRIMARY KEY,
+                automation_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (automation_id) REFERENCES automations(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_automation_logs_auto_id ON automation_logs(automation_id);
             """
         )
         conn.commit()

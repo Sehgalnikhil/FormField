@@ -47,6 +47,28 @@ export interface QuestionItem {
   calculations?: { answer: string; operation: "add" | "subtract"; amount: string }[];
 }
 
+export interface AutomationLog {
+  id: string;
+  status: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface AutomationRecord {
+  id: string;
+  name: string;
+  triggerType: "form_submission" | "contact_created" | "scheduled";
+  formId: string;
+  formTitle: string;
+  actionType: "send_email" | "send_sms" | "add_contact" | "webhook";
+  config: Record<string, string>;
+  active: boolean;
+  runs: number;
+  lastRunAt: string;
+  createdAt: string;
+  logs: AutomationLog[];
+}
+
 export interface ContactRecord {
   id: string;
   name: string;
@@ -275,6 +297,43 @@ export const api = {
   exportContactsCsvUrl: () => `${API_BASE}/api/contacts/export.csv`,
   deleteContact: (id: string) =>
     request<{ deleted: boolean; id: string }>(`/api/contacts/${id}`, {
+      method: "DELETE",
+    }),
+  listAutomations: () => request<AutomationRecord[]>("/api/automations"),
+  createAutomation: (data: {
+    name: string;
+    triggerType: "form_submission" | "contact_created" | "scheduled";
+    formId?: string;
+    actionType: "send_email" | "send_sms" | "add_contact" | "webhook";
+    config?: Record<string, string>;
+    active?: boolean;
+  }) =>
+    request<AutomationRecord>("/api/automations", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateAutomation: (
+    id: string,
+    data: Partial<{
+      name: string;
+      triggerType: "form_submission" | "contact_created" | "scheduled";
+      formId: string;
+      actionType: "send_email" | "send_sms" | "add_contact" | "webhook";
+      config: Record<string, string>;
+      active: boolean;
+    }>
+  ) =>
+    request<AutomationRecord>(`/api/automations/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  runAutomation: (id: string) =>
+    request<{ automation: AutomationRecord; log: AutomationLog }>(
+      `/api/automations/${id}/run`,
+      { method: "POST" }
+    ),
+  deleteAutomation: (id: string) =>
+    request<{ deleted: boolean; id: string }>(`/api/automations/${id}`, {
       method: "DELETE",
     }),
 };

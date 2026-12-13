@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -19,26 +19,27 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { FormRecord } from "@/lib/api";
+import { api, AutomationRecord, FormRecord } from "@/lib/api";
 
 export type TriggerCategory =
   | "form_submission"
   | "contact_created"
   | "scheduled";
 
-export interface DemoAutomation {
-  id: string;
-  name: string;
-  triggerType: TriggerCategory;
-  triggerLabel: string;
-  formId: string;
-  formTitle: string;
-  actionType: "send_email" | "send_sms" | "add_contact" | "webhook";
-  actionLabel: string;
-  active: boolean;
-  runs: number;
-  lastRun: string;
-}
+export type DemoAutomation = AutomationRecord;
+
+const TRIGGER_LABELS: Record<TriggerCategory, string> = {
+  form_submission: "When form is submitted",
+  contact_created: "When contact is updated",
+  scheduled: "On specific date/time",
+};
+
+const ACTION_LABELS: Record<AutomationRecord["actionType"], string> = {
+  send_email: "Send follow-up email",
+  send_sms: "Send text message",
+  add_contact: "Add contact to list",
+  webhook: "Trigger webhook",
+};
 
 interface AutomationsViewProps {
   forms: FormRecord[];
@@ -51,13 +52,14 @@ export function AutomationsView({
   aiCollapsed = false,
   onExpandAi,
 }: AutomationsViewProps) {
-  const [automations, setAutomations] = useState<DemoAutomation[]>([]);
+  const [automations, setAutomations] = useState<AutomationRecord[]>([]);
   const [selectedCategory, setSelectedCategory] =
     useState<TriggerCategory>("form_submission");
   const [createOpen, setCreateOpen] = useState(false);
   const [learnOpen, setLearnOpen] = useState(false);
   const [messagesInfoOpen, setMessagesInfoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   // Create modal state
   const [newName, setNewName] = useState("");
@@ -65,7 +67,25 @@ export function AutomationsView({
     useState<TriggerCategory>("form_submission");
   const [newFormId, setNewFormId] = useState(forms[0]?.id || "");
   const [newAction, setNewAction] =
-    useState<DemoAutomation["actionType"]>("send_email");
+    useState<AutomationRecord["actionType"]>("send_email");
+  const [newWebhookUrl, setNewWebhookUrl] = useState("");
+  const [newListName, setNewListName] = useState("Prospect List");
+  const [newRecipientEmail, setNewRecipientEmail] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listAutomations()
+      .then((rows) => {
+        if (!cancelled) setAutomations(rows);
+      })
+      .catch(() => {
+        // ignore load error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -97,62 +117,82 @@ export function AutomationsView({
     setCreateOpen(true);
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetForm = forms.find((f) => f.id === newFormId) || forms[0];
-    const triggerLabels: Record<TriggerCategory, string> = {
-      form_submission: "When form is submitted",
-      contact_created: "When contact is updated",
-      scheduled: "On specific date/time",
-    };
-    const actionLabels: Record<DemoAutomation["actionType"], string> = {
-      send_email: "Send follow-up email",
-      send_sms: "Send text message",
-      add_contact: "Add contact to Prospect List",
-      webhook: "Trigger webhook",
-    };
-
-    const created: DemoAutomation = {
-      id: `auto-${Date.now()}`,
-      name:
-        newName.trim() ||
-        `${targetForm?.title || "Form"} — ${actionLabels[newAction]}`,
-      triggerType: newTrigger,
-      triggerLabel: triggerLabels[newTrigger],
-      formId: targetForm?.id || "form-fitco-lead-gen",
-      formTitle: targetForm?.title || "FitCo Lead Generation",
-      actionType: newAction,
-      actionLabel: actionLabels[newAction],
-      active: true,
-      runs: 0,
-      lastRun: "Ready",
-    };
-
-    setAutomations((prev) => [created, ...prev]);
-    setSelectedCategory(newTrigger);
-    setNewName("");
-    setCreateOpen(false);
-    showToast(`Created automation "${created.name}"`);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const targetForm = forms.find((f) => f.id === newFormId) || forms[0];
+      const config: Record<string, string> = {};
+      if (newAction === "webhook" && newWebhookUrl.trim()) {
+        config.webhookUrl = newWebhookUrl.trim();
+      } else if (newAction === "add_contact" && newListName.trim()) {
+        config.listName = newListName.trim();
+      } else if (newAction === "send_email" && newRecipientEmail.trim()) {
+        config.recipientEmail = newRecipientEmail.trim();
+      }
+      const created = await api.createAutomation({
+        name:
+          newName.trim() ||
+          `${targetForm?.title || "All forms"} — ${ACTION_LABELS[newAction]}`,
+        triggerType: newTrigger,
+        formId: newTrigger === "form_submission" ? targetForm?.id || "" : "",
+        actionType: newAction,
+        config,
+        active: true,
+      });
+      setAutomations((prev) => [created, ...prev]);
+      setSelectedCategory(newTrigger);
+      setNewName("");
+      setNewWebhookUrl("");
+      setCreateOpen(false);
+      showToast(`Created automation "${created.name}"`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to create automation");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const toggleActive = (id: string) => {
+  const toggleActive = async (item: AutomationRecord) => {
+    const nextActive = !item.active;
     setAutomations((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a))
+      prev.map((a) => (a.id === item.id ? { ...a, active: nextActive } : a))
     );
+    try {
+      const updated = await api.updateAutomation(item.id, { active: nextActive });
+      setAutomations((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+      showToast(nextActive ? "Automation enabled" : "Automation paused");
+    } catch (err) {
+      setAutomations((prev) =>
+        prev.map((a) => (a.id === item.id ? { ...a, active: item.active } : a))
+      );
+      showToast(err instanceof Error ? err.message : "Failed to update automation");
+    }
   };
 
-  const runTest = (id: string) => {
-    setAutomations((prev) =>
-      prev.map((a) =>
-        a.id === id ? { ...a, runs: a.runs + 1, lastRun: "Just now" } : a
-      )
-    );
-    showToast("Test automation executed (Demo)");
+  const runTest = async (id: string) => {
+    try {
+      const res = await api.runAutomation(id);
+      setAutomations((prev) =>
+        prev.map((a) => (a.id === id ? res.automation : a))
+      );
+      showToast(res.log.summary);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to run automation");
+    }
   };
 
-  const deleteAutomation = (id: string) => {
+  const deleteAutomation = async (id: string) => {
+    const prevSnapshot = automations;
     setAutomations((prev) => prev.filter((a) => a.id !== id));
-    showToast("Automation deleted");
+    try {
+      await api.deleteAutomation(id);
+      showToast("Automation deleted");
+    } catch (err) {
+      setAutomations(prevSnapshot);
+      showToast(err instanceof Error ? err.message : "Failed to delete automation");
+    }
   };
 
   return (
@@ -367,8 +407,8 @@ export function AutomationsView({
                     : "Specific date/time"}
                 </h1>
                 <p className="text-[12.5px] text-[#666666]">
-                  {visibleAutomations.length} active or draft workflow
-                  {visibleAutomations.length === 1 ? "" : "s"} (Demo)
+                  {visibleAutomations.length} workflow
+                  {visibleAutomations.length === 1 ? "" : "s"}
                 </p>
               </div>
               <button
@@ -404,29 +444,46 @@ export function AutomationsView({
                         {item.name}
                       </p>
                       <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-[#666666]">
-                        <span>{item.triggerLabel}</span>
+                        <span>{TRIGGER_LABELS[item.triggerType]}</span>
                         <ArrowRight className="h-3 w-3 text-[#999999]" />
-                        <Link
-                          href={`/builder/${item.formId}`}
-                          className="font-medium text-[#3C323F] hover:underline"
-                        >
-                          {item.formTitle}
-                        </Link>
+                        {item.formId ? (
+                          <Link
+                            href={`/builder/${item.formId}`}
+                            className="font-medium text-[#3C323F] hover:underline"
+                          >
+                            {item.formTitle}
+                          </Link>
+                        ) : (
+                          <span className="font-medium text-[#3C323F]">
+                            {item.formTitle}
+                          </span>
+                        )}
                         <span>·</span>
-                        <span>{item.actionLabel}</span>
+                        <span>{ACTION_LABELS[item.actionType]}</span>
                       </p>
+                      {item.logs?.[0] && (
+                        <p className="mt-1 truncate text-[11px] text-[#888888]">
+                          Last run: {item.logs[0].summary}
+                        </p>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4 shrink-0">
                     <span className="text-[12px] text-[#666666]">
-                      {item.runs} runs · {item.lastRun}
+                      {item.runs} runs ·{" "}
+                      {item.lastRunAt
+                        ? new Date(item.lastRunAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "Ready"}
                     </span>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={item.active}
-                      onClick={() => toggleActive(item.id)}
+                      onClick={() => void toggleActive(item)}
                       className={`relative inline-flex h-[18px] w-[32px] items-center rounded-full transition-colors ${
                         item.active ? "bg-[#3C323F]" : "bg-[#D4D4D4]"
                       }`}
@@ -555,6 +612,52 @@ export function AutomationsView({
                   <option value="webhook">Trigger webhook</option>
                 </select>
               </div>
+
+              {newAction === "webhook" && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Webhook URL
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    value={newWebhookUrl}
+                    onChange={(e) => setNewWebhookUrl(e.target.value)}
+                    placeholder="https://example.com/webhook"
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {newAction === "add_contact" && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Target contact list
+                  </label>
+                  <input
+                    type="text"
+                    value={newListName}
+                    onChange={(e) => setNewListName(e.target.value)}
+                    placeholder="Prospect List"
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {newAction === "send_email" && (
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Recipient override (optional)
+                  </label>
+                  <input
+                    type="email"
+                    value={newRecipientEmail}
+                    onChange={(e) => setNewRecipientEmail(e.target.value)}
+                    placeholder="Defaults to respondent email"
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
@@ -567,9 +670,10 @@ export function AutomationsView({
               </button>
               <button
                 type="submit"
-                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+                disabled={submitting}
+                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B] disabled:opacity-60"
               >
-                Create automation
+                {submitting ? "Creating..." : "Create automation"}
               </button>
             </div>
           </form>
