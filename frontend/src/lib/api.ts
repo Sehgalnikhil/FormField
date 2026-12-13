@@ -144,6 +144,7 @@ export interface FormTheme {
   bgOverlay?: "none" | "dark" | "light";
   webhookUrl?: string;
   layoutMode?: "universal" | "classic" | "card";
+  syncToContacts?: boolean;
 }
 
 export interface FormAnalytics {

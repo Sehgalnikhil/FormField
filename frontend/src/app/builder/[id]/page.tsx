@@ -44,6 +44,7 @@ import {
   SelectedElementPayload,
   buildQuestionsFromElement,
 } from "@/components/workspace/FormElementsModal";
+import { TurnResponsesToContactsModal } from "@/components/builder/TurnResponsesToContactsModal";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
   enabled: false,
@@ -85,6 +86,7 @@ function BuilderContent() {
   const [designOpen, setDesignOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [contactsSyncOpen, setContactsSyncOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -568,14 +570,17 @@ function BuilderContent() {
               device={device}
               onDeviceChange={setDevice}
               rightSidebarOpen={rightSidebarOpen}
-              contactsSynced={form.questions.some(
-                (q) =>
-                  q.type === "email" ||
-                  Boolean(q.contactProperty) ||
-                  (q.children || []).some(
-                    (c) => c.type === "email" || Boolean(c.contactProperty)
-                  )
-              )}
+              contactsSynced={
+                form.theme.syncToContacts !== false &&
+                form.questions.some(
+                  (q) =>
+                    q.type === "email" ||
+                    Boolean(q.contactProperty) ||
+                    (q.children || []).some(
+                      (c) => c.type === "email" || Boolean(c.contactProperty)
+                    )
+                )
+              }
               onToggleRightSidebar={() => setRightSidebarOpen((o) => !o)}
               canUndo={canUndo}
               onUndo={handleUndo}
@@ -591,6 +596,7 @@ function BuilderContent() {
               onOpenAccessibility={() => setA11yOpen(true)}
               onOpenLanguage={() => setLangOpen(true)}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenContactsSync={() => setContactsSyncOpen(true)}
             />
 
             <CentralCanvas
@@ -1626,6 +1632,36 @@ function BuilderContent() {
           </div>
         </div>
       )}
+
+      <TurnResponsesToContactsModal
+        open={contactsSyncOpen}
+        questions={form.questions}
+        syncEnabled={form.theme.syncToContacts !== false}
+        onClose={() => setContactsSyncOpen(false)}
+        onSave={(syncEnabled, mappings) => {
+          const propByQid = new Map(mappings.map((m) => [m.questionId, m.property]));
+          const nextQuestions = form.questions.map((q) => {
+            if (q.children && q.children.length > 0) {
+              return {
+                ...q,
+                children: q.children.map((c) => ({
+                  ...c,
+                  contactProperty: propByQid.get(c.id) || "",
+                })),
+              };
+            }
+            return {
+              ...q,
+              contactProperty: propByQid.get(q.id) || "",
+            };
+          });
+          scheduleAutosave({
+            ...form,
+            questions: nextQuestions,
+            theme: { ...form.theme, syncToContacts: syncEnabled },
+          });
+        }}
+      />
 
       {/* Shared Form Elements / Import Questions / Create with AI Modal */}
       <FormElementsModal

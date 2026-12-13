@@ -33,6 +33,7 @@ interface EditorToolbarProps {
   onOpenAccessibility: () => void;
   onOpenLanguage: () => void;
   onOpenSettings: () => void;
+  onOpenContactsSync?: () => void;
 }
 
 export function EditorToolbar({
@@ -50,6 +51,7 @@ export function EditorToolbar({
   onOpenAccessibility,
   onOpenLanguage,
   onOpenSettings,
+  onOpenContactsSync,
 }: EditorToolbarProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -182,7 +184,14 @@ export function EditorToolbar({
         >
           <button
             type="button"
-            onClick={() => setSyncOpen(true)}
+            onClick={() => {
+              setSyncOpen(false);
+              if (onOpenContactsSync) {
+                onOpenContactsSync();
+              } else {
+                setSyncOpen(true);
+              }
+            }}
             className="hidden sm:inline-flex h-[30px] items-center gap-1.5 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
           >
             <Users className="h-3.5 w-3.5 text-[#666666]" />

@@ -141,6 +141,7 @@ class FormTheme(BaseModel):
     bgOverlay: str = "none"
     webhookUrl: str = ""
     layoutMode: Literal["universal", "classic", "card"] = "universal"
+    syncToContacts: bool = True
 
 
 class FormCreate(BaseModel):
@@ -1146,14 +1147,16 @@ def submit_response(slug: str, payload: ResponseSubmit):
             elif item.get("variant") == "contact_info" and not full_name:
                 full_name = val
 
-        if email_val and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_val):
-            derived_name = (
-                f"{first_name} {last_name}".strip()
-                or full_name
-                or email_val.split("@")[0]
-            )
+        derived_name = (
+            f"{first_name} {last_name}".strip()
+            or full_name
+            or (email_val.split("@")[0] if email_val else "")
+        )
+        theme_obj = json.loads(form["theme"]) if form["theme"] else {}
+        sync_enabled = theme_obj.get("syncToContacts", True)
+        if sync_enabled and email_val and re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_val):
             existing_contact = conn.execute(
-                "SELECT id FROM contacts WHERE LOWER(email) = LOWER(?)",
+                "SELECT id, name FROM contacts WHERE LOWER(email) = LOWER(?)",
                 (email_val,),
             ).fetchone()
             if not existing_contact:
@@ -1170,6 +1173,11 @@ def submit_response(slug: str, payload: ResponseSubmit):
                         form["title"] or "All contacts",
                         now,
                     ),
+                )
+            elif derived_name and existing_contact["name"] != derived_name:
+                conn.execute(
+                    "UPDATE contacts SET name = ?, list_name = ? WHERE id = ?",
+                    (derived_name, form["title"] or "All contacts", existing_contact["id"]),
                 )
 
         conn.commit()
