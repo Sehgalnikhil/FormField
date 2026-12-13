@@ -95,7 +95,7 @@ export function FooterAndCookies() {
     <>
       <footer className="ff-footer">
         <nav className="ff-footer-main ff-container" aria-label="Footer">
-          <div><h2>Product</h2><Link href="#pricing">Pricing</Link><details><summary>Enterprise <ChevronDown/></summary><Link href="/workspace">Explore workspace</Link></details></div>
+          <div><h2>Product</h2><Link href="#pricing">Pricing</Link><Link href="/mcp">Formfield MCP</Link><Link href="/f/contact-sales">Contact sales</Link><details><summary>Enterprise <ChevronDown/></summary><Link href="/f/contact-sales">Talk to Sales</Link><Link href="/workspace">Explore workspace</Link></details></div>
           <div><h2>Templates</h2>{["Popular templates","Recent templates","Popular categories","Recent categories"].map(label=><details key={label}><summary>{label}<ChevronDown/></summary><Link href="/f/fitco-lead-gen">Fitness signup</Link><Link href="/f/product-feedback">Product feedback</Link><Link href="/workspace">Browse templates</Link></details>)}</div>
           <div><h2>Integrations</h2>{["Popular integration apps","More integration apps","Popular app categories","More app categories"].map(label=><details key={label}><summary>{label}<ChevronDown/></summary><Link href="#integrations">Explore the directory</Link><Link href="/workspace">Workspace</Link></details>)}</div>
           <div><h2>Resources</h2>{[
@@ -120,7 +120,7 @@ export function FooterAndCookies() {
                   key={icon.label}
                   href="/workspace"
                   aria-label={icon.label}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded bg-white/10 hover:bg-white/20 transition-colors"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] hover:bg-white/15 hover:scale-105 transition-all"
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d={icon.path} />

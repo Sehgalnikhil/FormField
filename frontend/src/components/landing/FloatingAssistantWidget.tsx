@@ -18,8 +18,9 @@ export function FloatingAssistantWidget() {
         type="button"
         onClick={() => setMinimized(false)}
         aria-label="Open Formfield assistant"
-        className="ff-assistant-toggle fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-[10px] border border-white/15 bg-[#241C26] px-3.5 py-2 text-[12.5px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.3)] hover:bg-[#322735] transition-colors"
+        className="ff-assistant-toggle fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#241C26]/95 backdrop-blur-md px-4 py-2 text-[12.5px] font-medium text-white shadow-[0_10px_28px_rgba(0,0,0,0.32)] hover:bg-[#322735] hover:-translate-y-0.5 transition-all"
       >
+        <span className="h-2 w-2 rounded-full bg-[#c98fe6]" />
         <MessageSquare className="h-3.5 w-3.5 text-[#D8B4FE]" />
         <span>Ask Formfield</span>
         <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/75">
@@ -94,10 +95,10 @@ export function FloatingAssistantWidget() {
       {/* Action Buttons */}
       <div className="mt-3 space-y-1.5">
         <Link
-          href="/workspace"
+          href="/f/contact-sales"
           className="flex h-[32px] w-full items-center justify-center rounded-[8px] bg-[#29222B] text-[12px] font-medium text-white hover:bg-[#3A303D] transition-colors"
         >
-          Explore the demo workspace
+          Contact sales
         </Link>
         <Link
           href="/signup"

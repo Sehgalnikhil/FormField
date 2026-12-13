@@ -563,14 +563,19 @@
     text-align: left;
     padding: 1px;
     border-radius: 12.5px;
-    background: linear-gradient(135deg, #ffffff73, #2a222c00 50%, #ffffff73);
+    background: linear-gradient(135deg, #ffffff55, #2a222c00 50%, #ffffff55);
     color: inherit;
-    transition: box-shadow .22s
+    transition: box-shadow .24s cubic-bezier(.22, 1, .36, 1), transform .24s cubic-bezier(.22, 1, .36, 1), background .24s ease
 }
 
-.ff-tabs>button:hover,
-.ff-tabs>button[aria-selected=true] {
+.ff-tabs>button:hover {
+    transform: translateY(-2px);
     box-shadow: 0 0 34px #aa6ac548
+}
+
+.ff-tabs>button[aria-selected=true] {
+    background: linear-gradient(135deg, rgba(236, 207, 250, 0.72), rgba(42, 34, 44, 0) 50%, rgba(185, 109, 213, 0.58));
+    box-shadow: 0 0 38px #aa6ac558
 }
 
 .ff-tab-inner {
@@ -639,7 +644,8 @@
     border-radius: 16px;
     overflow: hidden;
     background: #302431;
-    box-shadow: 0 32px 90px -28px rgba(170, 106, 197, .28)
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 32px 90px -28px rgba(170, 106, 197, .32)
 }
 
 .ff-film video,
@@ -661,7 +667,12 @@
 .ff-demo-label {
     left: 16px;
     color: white;
-    text-shadow: 0 1px 4px black
+    background: rgba(20, 14, 24, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .ff-film-actions {

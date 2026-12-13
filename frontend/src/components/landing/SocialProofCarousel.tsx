@@ -122,7 +122,6 @@ export function SocialProofCarousel() {
   const reducedMotion = useReducedMotion();
   const [activeIdx, setActiveIdx] = useState(0);
   const [logoBatch, setLogoBatch] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const touchOrigin = useRef(0);
 
@@ -144,7 +143,7 @@ export function SocialProofCarousel() {
   }
 
   useEffect(() => {
-    if (paused || modalOpen) return;
+    if (modalOpen) return;
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -180,7 +179,7 @@ export function SocialProofCarousel() {
       window.clearInterval(timer);
       window.clearInterval(logoTimer);
     };
-  }, [paused, modalOpen]);
+  }, [modalOpen]);
 
   const visibleMarks = logoBatch === 0 ? STORIES.slice(0, 5) : STORIES.slice(5, 10);
   const batchOffset = logoBatch === 0 ? 0 : 5;
@@ -251,7 +250,7 @@ export function SocialProofCarousel() {
                       <motion.span
                         key={`prog-${activeIdx}`}
                         initial={{ scaleX: 0 }}
-                        animate={{ scaleX: paused || modalOpen ? 0.5 : 1 }}
+                        animate={{ scaleX: modalOpen ? 0.5 : 1 }}
                         transition={{ duration: 3.4, ease: "linear" }}
                         className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-[#8F43EE] origin-left"
                       />
