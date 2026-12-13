@@ -98,9 +98,9 @@ export function CentralCanvas({
       ((qIndex + 1) / Math.max(1, questions.length)) * 100
     );
     return (
-      <div className="flex-1 flex flex-col items-center justify-start p-4 overflow-y-auto gap-3.5">
+      <div className="flex-1 flex flex-col items-center justify-start p-4 overflow-y-auto gap-3">
         {/* Top Inline Question Editor Card */}
-        <div className="w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white px-5 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-2">
+        <div className="w-full max-w-[992px] shrink-0 rounded-[14px] border border-[#EAE8F2] bg-white px-5 py-3.5 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B6670]">
               {activeMeta.label}
@@ -266,7 +266,7 @@ export function CentralCanvas({
         </div>
 
         {/* Bottom Live Preview Card */}
-        <div className="w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden shadow-[0_10px_32px_rgba(25,25,25,0.08)] flex flex-col">
+        <div className="w-full max-w-[992px] shrink-0 rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden shadow-[0_10px_32px_rgba(25,25,25,0.08)] flex flex-col">
           {/* Live Preview Toolbar */}
           <div className="flex items-center justify-between border-b border-[#EAE8F2] bg-white px-4 py-2.5">
             <span className="text-[12.5px] font-semibold text-[#191919]">
@@ -345,8 +345,8 @@ export function CentralCanvas({
               </div>
 
             {/* Center Question Preview */}
-            <div className="flex-1 flex items-center justify-center px-6 sm:px-14 py-10">
-              <div className="w-full max-w-[540px] space-y-5">
+            <div className="flex-1 flex items-center justify-center px-6 sm:px-14 py-6">
+              <div className="w-full max-w-[540px] space-y-4">
                 <div>
                   <div className="flex items-center gap-1.5 text-[13px] font-semibold opacity-90">
                     <span>{qIndex + 1}</span>
