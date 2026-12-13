@@ -126,6 +126,7 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
   const searchParams = useSearchParams();
   const initialPrompt = searchParams.get("prompt") || "";
   const paramTab = searchParams.get("tab") as WorkspaceTabId | null;
+  const [initialPromptDismissed, setInitialPromptDismissed] = useState(false);
 
   const [forms, setForms] = useState<FormRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,9 +296,21 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
   const persistMessages = (next: AIChatMessage[]) => {
     setAiMessages(next);
     try {
-      localStorage.setItem("formfield_ai_messages", JSON.stringify(next));
+      if (next.length === 0) {
+        localStorage.removeItem("formfield_ai_messages");
+      } else {
+        localStorage.setItem("formfield_ai_messages", JSON.stringify(next));
+      }
     } catch {
       // ignore
+    }
+  };
+
+  const handleClearAiChat = () => {
+    persistMessages([]);
+    setInitialPromptDismissed(true);
+    if (initialPrompt) {
+      router.replace("/workspace", { scroll: false });
     }
   };
 
@@ -474,7 +487,7 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
         <AIAssistantPanel
           onCollapse={() => toggleAiCollapsed(true)}
           messages={
-            aiMessages.length === 0 && initialPrompt
+            aiMessages.length === 0 && initialPrompt && !initialPromptDismissed
               ? [
                   { id: "init-u", role: "user", text: initialPrompt },
                   {
@@ -487,7 +500,7 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
               : aiMessages
           }
           onSendMessage={handleSendAiMessage}
-          onClearChat={() => persistMessages([])}
+          onClearChat={handleClearAiChat}
           onGenerateFromPrompt={handleGenerateFromPrompt}
           generating={creating}
         />

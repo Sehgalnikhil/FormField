@@ -17,6 +17,7 @@ import {
   FlaskConical,
   ArrowRight,
   AtSign,
+  RotateCcw,
 } from "lucide-react";
 
 export interface AIChatMessage {
@@ -195,6 +196,26 @@ export function AIAssistantPanel({
           </span>
         </div>
         <div className="flex items-center gap-1">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setLocalMessages([]);
+                try {
+                  localStorage.removeItem("formfield_ai_messages");
+                } catch {
+                  // ignore
+                }
+                onClearChat?.();
+                setMenuOpen(false);
+              }}
+              title="Clear conversation"
+              aria-label="Clear conversation"
+              className="rounded-md p-1 text-[#666666] hover:bg-[#F6F6F6] hover:text-[#191919] transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
@@ -235,11 +256,17 @@ export function AIAssistantPanel({
             >
               Try feedback survey prompt
             </button>
-            {onClearChat && messages.length > 0 && (
+            {messages.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
-                  onClearChat();
+                  setLocalMessages([]);
+                  try {
+                    localStorage.removeItem("formfield_ai_messages");
+                  } catch {
+                    // ignore
+                  }
+                  onClearChat?.();
                   setMenuOpen(false);
                 }}
                 className="w-full rounded px-2.5 py-1.5 text-left text-rose-600 hover:bg-rose-50"
