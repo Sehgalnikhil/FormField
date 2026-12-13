@@ -165,11 +165,7 @@ export function CentralCanvas({
         </div>
 
         {/* Bottom Live Preview Card */}
-        <div
-          className={`w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden shadow-[0_10px_32px_rgba(25,25,25,0.08)] flex flex-col ${
-            device === "mobile" ? "max-w-[390px]" : ""
-          }`}
-        >
+        <div className="w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden shadow-[0_10px_32px_rgba(25,25,25,0.08)] flex flex-col">
           {/* Live Preview Toolbar */}
           <div className="flex items-center justify-between border-b border-[#EAE8F2] bg-white px-4 py-2.5">
             <span className="text-[12.5px] font-semibold text-[#191919]">
@@ -203,33 +199,49 @@ export function CentralCanvas({
             </div>
           </div>
 
-          {/* Respondent Stage */}
+          {/* Respondent Stage (Desktop full-width OR Mobile phone frame) */}
           <div
-            data-form-canvas="true"
-            style={{
-              backgroundColor: canvasBg,
-              backgroundImage: theme.backgroundImage
-                ? `url(${theme.backgroundImage})`
-                : previewBg,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              color: previewTextColor,
-              fontFamily:
-                !theme.fontFamily ||
-                theme.fontFamily === "Plus Jakarta Sans" ||
-                theme.fontFamily === "Inter"
-                  ? "var(--font-inter), system-ui, -apple-system, sans-serif"
-                  : theme.fontFamily,
-            }}
-            className="relative flex flex-col justify-between min-h-[360px]"
+            className={
+              device === "mobile"
+                ? "flex items-center justify-center bg-[#F4F3F8] py-6 px-4"
+                : ""
+            }
           >
-            {/* Top Progress Strip */}
-            <div className="h-[3px] w-full bg-white/15">
-              <div
-                className="h-full bg-white/85 transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
+            <div
+              data-form-canvas="true"
+              style={{
+                backgroundColor: canvasBg,
+                backgroundImage: theme.backgroundImage
+                  ? `url(${theme.backgroundImage})`
+                  : previewBg,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+                color: previewTextColor,
+                fontFamily:
+                  !theme.fontFamily ||
+                  theme.fontFamily === "Plus Jakarta Sans" ||
+                  theme.fontFamily === "Inter"
+                    ? "var(--font-inter), system-ui, -apple-system, sans-serif"
+                    : theme.fontFamily,
+              }}
+              className={`relative flex flex-col justify-between transition-all duration-300 ${
+                device === "mobile"
+                  ? "w-[340px] min-h-[540px] rounded-[34px] border-[6px] border-[#26232C] shadow-[0_18px_44px_rgba(25,25,25,0.24)] overflow-hidden"
+                  : "w-full min-h-[360px]"
+              }`}
+            >
+              {device === "mobile" && (
+                <div className="flex justify-center pt-2.5 pb-1">
+                  <span className="h-1.5 w-16 rounded-full bg-white/25" />
+                </div>
+              )}
+              {/* Top Progress Strip */}
+              <div className="h-[3px] w-full bg-white/15">
+                <div
+                  className="h-full bg-white/85 transition-all duration-300"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
 
             {/* Center Question Preview */}
             <div className="flex-1 flex items-center justify-center px-6 sm:px-14 py-10">
@@ -331,6 +343,7 @@ export function CentralCanvas({
               <span className="text-[11px] opacity-75">
                 {qIndex + 1} {t.of} {questions.length}
               </span>
+            </div>
             </div>
           </div>
         </div>
