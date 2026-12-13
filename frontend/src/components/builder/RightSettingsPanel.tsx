@@ -336,8 +336,8 @@ export function RightSettingsPanel({
         </div>
       ) : (
       <>
-      {/* Upper Question Panel (88px height) */}
-      <div className="h-[88px] shrink-0 rounded-[12px] bg-[#F6F6F6] p-3 flex flex-col justify-between">
+      {/* Upper Question Panel */}
+      <div className="min-h-[88px] shrink-0 rounded-[12px] bg-[#F6F6F6] p-3 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-2.5">
           <span className="text-[12.5px] font-medium text-[#29252B]">
             Question
@@ -380,14 +380,14 @@ export function RightSettingsPanel({
         </div>
 
         {questionTab === "video" && (
-          <div className="mt-2 space-y-1">
+          <div className="mt-2.5 space-y-1">
             <input
               type="url"
               value={activeItem.mediaUrl || ""}
               onChange={(e) => updateActive({ mediaUrl: e.target.value })}
               placeholder="Paste video or image URL..."
               aria-label="Question video URL"
-              className="w-full rounded-[6px] border border-[#DCDCE0] bg-white px-2 py-1 text-[11px] text-[#29252B] focus:border-[#3C323F] focus:outline-none"
+              className="w-full rounded-[7px] border border-[#DCDCE0] bg-white px-2.5 py-1.5 text-[11.5px] text-[#29252B] focus:border-[#6D28D9] focus:outline-none"
             />
           </div>
         )}
