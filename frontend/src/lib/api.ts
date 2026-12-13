@@ -51,7 +51,7 @@ export interface ContactRecord {
   id: string;
   name: string;
   email: string;
-  source: "manual" | "imported";
+  source: "manual" | "imported" | "form";
   listName: string;
   createdAt: string;
 }
@@ -257,13 +257,22 @@ export const api = {
   createContact: (data: {
     name: string;
     email: string;
-    source?: "manual" | "imported";
+    source?: "manual" | "imported" | "form";
     listName?: string;
   }) =>
     request<ContactRecord>("/api/contacts", {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  updateContact: (
+    id: string,
+    data: { name?: string; email?: string; listName?: string }
+  ) =>
+    request<ContactRecord>(`/api/contacts/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  exportContactsCsvUrl: () => `${API_BASE}/api/contacts/export.csv`,
   deleteContact: (id: string) =>
     request<{ deleted: boolean; id: string }>(`/api/contacts/${id}`, {
       method: "DELETE",

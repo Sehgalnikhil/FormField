@@ -6,6 +6,7 @@ import { UserPlus, Users, Plus, Lock, Settings } from "lucide-react";
 interface ContactsSidebarProps {
   contactCount: number;
   listNames: string[];
+  listCounts?: Record<string, number>;
   activeList: string;
   onSelectList: (name: string) => void;
   onAddContact: () => void;
@@ -17,6 +18,7 @@ interface ContactsSidebarProps {
 export function ContactsSidebar({
   contactCount,
   listNames,
+  listCounts = {},
   activeList,
   onSelectList,
   onAddContact,
@@ -75,7 +77,7 @@ export function ContactsSidebar({
                 >
                   <span className="truncate">{name}</span>
                   <span className="text-[11px] text-[#666666] ml-2">
-                    {name === "All contacts" ? contactCount : 0}
+                    {name === "All contacts" ? contactCount : listCounts[name] ?? 0}
                   </span>
                 </button>
               );

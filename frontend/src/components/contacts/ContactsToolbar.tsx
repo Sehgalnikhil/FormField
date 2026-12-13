@@ -8,9 +8,10 @@ import {
   ChevronDown,
   UserPlus,
   Download,
+  Upload,
 } from "lucide-react";
 
-export type ContactFilter = "all" | "manual" | "imported";
+export type ContactFilter = "all" | "manual" | "imported" | "form";
 
 interface ContactsToolbarProps {
   searchQuery: string;
@@ -20,6 +21,7 @@ interface ContactsToolbarProps {
   onOpenSettings: () => void;
   onAddContact: () => void;
   onImportContacts: () => void;
+  onExportContacts?: () => void;
 }
 
 export function ContactsToolbar({
@@ -30,6 +32,7 @@ export function ContactsToolbar({
   onOpenSettings,
   onAddContact,
   onImportContacts,
+  onExportContacts,
 }: ContactsToolbarProps) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -83,6 +86,7 @@ export function ContactsToolbar({
                   { id: "all", label: "All contacts" },
                   { id: "manual", label: "Added manually" },
                   { id: "imported", label: "Imported CSV" },
+                  { id: "form", label: "Form submissions" },
                 ] as const
               ).map((opt) => (
                 <button
@@ -147,9 +151,22 @@ export function ContactsToolbar({
                 }}
                 className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[#F6F6F6]"
               >
-                <Download className="h-3.5 w-3.5 text-[#666666]" />
-                <span>Import contacts</span>
+                <Upload className="h-3.5 w-3.5 text-[#666666]" />
+                <span>Import CSV</span>
               </button>
+              {onExportContacts && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    onExportContacts();
+                  }}
+                  className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left hover:bg-[#F6F6F6]"
+                >
+                  <Download className="h-3.5 w-3.5 text-[#666666]" />
+                  <span>Export CSV</span>
+                </button>
+              )}
             </div>
           )}
         </div>

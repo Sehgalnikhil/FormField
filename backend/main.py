@@ -171,8 +171,14 @@ class ResponseSubmit(BaseModel):
 class ContactCreate(BaseModel):
     name: str = "Demo Contact"
     email: str
-    source: Literal["manual", "imported"] = "manual"
+    source: Literal["manual", "imported", "form"] = "manual"
     listName: str = "All contacts"
+
+
+class ContactUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    listName: Optional[str] = None
 
 
 def slugify(text: str) -> str:
@@ -1213,12 +1219,22 @@ def list_contacts():
 
 @app.post("/api/contacts", status_code=201)
 def create_contact(payload: ContactCreate):
-    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", payload.email.strip()):
+    email_clean = payload.email.strip()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_clean):
         raise HTTPException(status_code=422, detail="Invalid email address")
     conn = get_connection()
     try:
+        existing = conn.execute(
+            "SELECT id FROM contacts WHERE LOWER(email) = LOWER(?)",
+            (email_clean,),
+        ).fetchone()
+        if existing:
+            raise HTTPException(status_code=409, detail="A contact with that email already exists")
+
         cid = f"contact-{uuid.uuid4().hex[:8]}"
         now = datetime.now(timezone.utc).isoformat()
+        name_clean = payload.name.strip() or email_clean.split("@")[0]
+        list_clean = payload.listName.strip() or "All contacts"
         conn.execute(
             """
             INSERT INTO contacts (id, name, email, source, list_name, created_at)
@@ -1226,24 +1242,103 @@ def create_contact(payload: ContactCreate):
             """,
             (
                 cid,
-                payload.name.strip() or "Demo Contact",
-                payload.email.strip(),
+                name_clean,
+                email_clean,
                 payload.source,
-                payload.listName.strip() or "All contacts",
+                list_clean,
                 now,
             ),
         )
         conn.commit()
         return {
             "id": cid,
-            "name": payload.name.strip() or "Demo Contact",
-            "email": payload.email.strip(),
+            "name": name_clean,
+            "email": email_clean,
             "source": payload.source,
-            "listName": payload.listName.strip() or "All contacts",
+            "listName": list_clean,
             "createdAt": now,
         }
     finally:
         conn.close()
+
+
+@app.put("/api/contacts/{contact_id}")
+def update_contact(contact_id: str, payload: ContactUpdate):
+    conn = get_connection()
+    try:
+        existing = conn.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Contact not found")
+
+        email_clean = payload.email.strip() if payload.email is not None else existing["email"]
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_clean):
+            raise HTTPException(status_code=422, detail="Invalid email address")
+
+        dup = conn.execute(
+            "SELECT id FROM contacts WHERE LOWER(email) = LOWER(?) AND id != ?",
+            (email_clean, contact_id),
+        ).fetchone()
+        if dup:
+            raise HTTPException(status_code=409, detail="Another contact already uses that email")
+
+        name_clean = payload.name.strip() if payload.name is not None else existing["name"]
+        list_clean = (payload.listName.strip() or "All contacts") if payload.listName is not None else existing["list_name"]
+
+        conn.execute(
+            "UPDATE contacts SET name = ?, email = ?, list_name = ? WHERE id = ?",
+            (name_clean or email_clean.split("@")[0], email_clean, list_clean, contact_id),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "email": row["email"],
+            "source": row["source"],
+            "listName": row["list_name"],
+            "createdAt": row["created_at"],
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/contacts/export.csv")
+def export_contacts_csv():
+    import csv
+    import io
+
+    conn = get_connection()
+    try:
+        rows = conn.execute("SELECT * FROM contacts ORDER BY created_at DESC").fetchall()
+    finally:
+        conn.close()
+
+    def safe_csv_cell(value: Any) -> str:
+        s = "" if value is None else str(value)
+        stripped = s.lstrip()
+        if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + s
+        return s
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "name", "email", "source", "listName", "createdAt"])
+    for r in rows:
+        writer.writerow(
+            [
+                safe_csv_cell(r["id"]),
+                safe_csv_cell(r["name"]),
+                safe_csv_cell(r["email"]),
+                safe_csv_cell(r["source"]),
+                safe_csv_cell(r["list_name"]),
+                safe_csv_cell(r["created_at"]),
+            ]
+        )
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="contacts.csv"'},
+    )
 
 
 @app.delete("/api/contacts/{contact_id}")
