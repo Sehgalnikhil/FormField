@@ -1,6 +1,8 @@
 import json
+import math
 import os
 import re
+import sqlite3
 import threading
 import urllib.request
 import uuid
@@ -15,6 +17,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from database import get_connection, get_db_mode, init_db
+from libsql_adapter import LibSQLIntegrityError
 from storage import (
     ALLOWED_MEDIA_EXTENSIONS,
     BLOCKED_RESPONSE_EXTENSIONS,
@@ -218,7 +221,7 @@ def list_forms():
             """
             SELECT f.*, COUNT(r.id) as resp_count
             FROM forms f
-            LEFT JOIN responses r ON r.form_id = f.id
+            LEFT JOIN responses r ON r.form_id = f.id AND COALESCE(r.is_partial, 0) = 0
             GROUP BY f.id
             ORDER BY f.updated_at DESC
             """
@@ -386,7 +389,7 @@ def get_form(form_id: str):
             """
             SELECT f.*, COUNT(r.id) as resp_count
             FROM forms f
-            LEFT JOIN responses r ON r.form_id = f.id
+            LEFT JOIN responses r ON r.form_id = f.id AND COALESCE(r.is_partial, 0) = 0
             WHERE f.id = ?
             GROUP BY f.id
             """,
@@ -419,20 +422,23 @@ def update_form(form_id: str, payload: FormUpdate):
             else existing["questions"]
         )
 
-        conn.execute(
-            """
-            UPDATE forms
-            SET title = ?, description = ?, slug = ?, theme = ?, status = ?, questions = ?, updated_at = ?
-            WHERE id = ?
-            """,
-            (title, description, slug, theme, status, questions, now, form_id),
-        )
-        conn.commit()
+        try:
+            conn.execute(
+                """
+                UPDATE forms
+                SET title = ?, description = ?, slug = ?, theme = ?, status = ?, questions = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (title, description, slug, theme, status, questions, now, form_id),
+            )
+            conn.commit()
+        except (sqlite3.IntegrityError, LibSQLIntegrityError):
+            raise HTTPException(status_code=409, detail="A form with that URL slug already exists.")
         row = conn.execute(
             """
             SELECT f.*, COUNT(r.id) as resp_count
             FROM forms f
-            LEFT JOIN responses r ON r.form_id = f.id
+            LEFT JOIN responses r ON r.form_id = f.id AND COALESCE(r.is_partial, 0) = 0
             WHERE f.id = ?
             GROUP BY f.id
             """,
@@ -481,9 +487,18 @@ def duplicate_form(form_id: str):
                 cloned["logicRules"] = [
                     {
                         **rule,
-                        "targetId": id_map.get(rule.get("targetId", ""), rule.get("targetId", "")),
+                        **({"targetId": id_map.get(rule["targetId"], rule["targetId"])} if "targetId" in rule else {}),
+                        **({"jumpToQuestionId": id_map.get(rule["jumpToQuestionId"], rule["jumpToQuestionId"])} if "jumpToQuestionId" in rule else {}),
                     }
                     for rule in cloned["logicRules"]
+                ]
+            if cloned.get("hideRules"):
+                cloned["hideRules"] = [
+                    {
+                        **rule,
+                        **({"sourceQuestionId": id_map.get(rule["sourceQuestionId"], rule["sourceQuestionId"])} if "sourceQuestionId" in rule else {}),
+                    }
+                    for rule in cloned["hideRules"]
                 ]
             if cloned.get("children"):
                 cloned["children"] = [remap_question(c) for c in cloned["children"]]
@@ -519,9 +534,10 @@ def delete_form(form_id: str):
     conn = get_connection()
     try:
         cur = conn.execute("DELETE FROM forms WHERE id = ?", (form_id,))
-        conn.commit()
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Form not found")
+        conn.execute("DELETE FROM uploads WHERE scope = 'response' AND form_id = ?", (form_id,))
+        conn.commit()
         return {"deleted": True, "id": form_id}
     finally:
         conn.close()
@@ -553,7 +569,8 @@ def check_form_open(conn: Any, row: Any) -> None:
     max_resp = theme.get("maxResponses")
     if isinstance(max_resp, int) and max_resp > 0:
         cnt = conn.execute(
-            "SELECT COUNT(*) FROM responses WHERE form_id = ?", (row["id"],)
+            "SELECT COUNT(*) FROM responses WHERE form_id = ? AND COALESCE(is_partial, 0) = 0",
+            (row["id"],),
         ).fetchone()[0]
         if cnt >= max_resp:
             raise HTTPException(
@@ -573,7 +590,8 @@ def get_public_form(slug: str):
             raise HTTPException(status_code=404, detail="Form is not published")
         check_form_open(conn, row)
         cnt = conn.execute(
-            "SELECT COUNT(*) FROM responses WHERE form_id = ?", (row["id"],)
+            "SELECT COUNT(*) FROM responses WHERE form_id = ? AND COALESCE(is_partial, 0) = 0",
+            (row["id"],),
         ).fetchone()[0]
         return row_to_form(row, cnt)
     finally:
@@ -911,9 +929,10 @@ def get_reachable_question_ids(questions: List[Dict[str, Any]], answers: Dict[st
 def save_partial_response(slug: str, payload: ResponseSubmit):
     conn = get_connection()
     try:
-        form = conn.execute("SELECT id, status FROM forms WHERE slug = ?", (slug,)).fetchone()
+        form = conn.execute("SELECT * FROM forms WHERE slug = ?", (slug,)).fetchone()
         if not form or form["status"] != "published":
             raise HTTPException(status_code=404, detail="Form not found")
+        check_form_open(conn, form)
         now = datetime.now(timezone.utc).isoformat()
         sid = payload.sessionId or f"sess-{uuid.uuid4().hex[:8]}"
         existing = conn.execute(
@@ -997,6 +1016,11 @@ def submit_response(slug: str, payload: ResponseSubmit):
                         raise HTTPException(
                             status_code=422,
                             detail=f"Numeric value required for '{item.get('title', iid)}'.",
+                        )
+                    if not math.isfinite(num_val):
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Finite numeric value required for '{item.get('title', iid)}'.",
                         )
                     if qtype == "rating":
                         default_min = 0 if qvar == "nps" else 1
@@ -1314,7 +1338,8 @@ def export_responses_csv(form_id: str):
 
     def safe_csv_cell(value: Any) -> str:
         s = "" if value is None else str(value)
-        if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        stripped = s.lstrip()
+        if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r"):
             return "'" + s
         return s
 
@@ -1335,7 +1360,7 @@ def export_responses_csv(form_id: str):
             ]
         )
 
-    slug = form_obj.get("slug") or form_id
+    slug = re.sub(r"[^a-zA-Z0-9_-]", "-", form_obj.get("slug") or form_id)
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",

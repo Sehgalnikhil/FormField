@@ -393,7 +393,11 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
     const url = `${window.location.origin}/f/${form.slug}`;
     try {
       await navigator.clipboard.writeText(url);
-      showToast("Public form link copied");
+      showToast(
+        form.status === "published"
+          ? "Public form link copied"
+          : "Link copied — publish the form before sharing"
+      );
     } catch {
       showToast(url);
     }
@@ -613,7 +617,14 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
                       formWorkspaceMap[f.id] || workspaces[0] || "My workspace"
                     );
                   }}
-                  onPreview={(f) => window.open(`/f/${f.slug}`, "_blank")}
+                  onPreview={(f) => {
+                    if (f.status !== "published") {
+                      showToast("Opening draft in builder (publish to preview public link)");
+                      router.push(`/builder/${f.id}`);
+                      return;
+                    }
+                    window.open(`/f/${f.slug}`, "_blank");
+                  }}
                   onTogglePublish={handleTogglePublish}
                   onCopyLink={handleCopyLink}
                   onViewResults={(f) => router.push(`/results/${f.id}`)}
@@ -634,7 +645,14 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
                       formWorkspaceMap[f.id] || workspaces[0] || "My workspace"
                     );
                   }}
-                  onPreview={(f) => window.open(`/f/${f.slug}`, "_blank")}
+                  onPreview={(f) => {
+                    if (f.status !== "published") {
+                      showToast("Opening draft in builder (publish to preview public link)");
+                      router.push(`/builder/${f.id}`);
+                      return;
+                    }
+                    window.open(`/f/${f.slug}`, "_blank");
+                  }}
                   onTogglePublish={handleTogglePublish}
                   onCopyLink={handleCopyLink}
                   onViewResults={(f) => router.push(`/results/${f.id}`)}

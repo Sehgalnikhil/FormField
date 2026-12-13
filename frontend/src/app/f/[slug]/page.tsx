@@ -280,6 +280,19 @@ function PublicFormContent() {
         ) {
           return "Please enter a valid URL starting with http:// or https://.";
         }
+        if (item.type === "number" || item.type === "rating") {
+          const numVal = Number(trimmed);
+          if (!Number.isFinite(numVal)) {
+            return "Please enter a valid number.";
+          }
+          if (item.type === "rating") {
+            const min = item.scaleMin ?? (item.variant === "nps" ? 0 : 1);
+            const max = item.scaleMax ?? (item.variant === "nps" ? 10 : 5);
+            if (numVal < min || numVal > max) {
+              return `Please choose a value between ${min} and ${max}.`;
+            }
+          }
+        }
         return null;
       };
 
@@ -489,9 +502,14 @@ function PublicFormContent() {
       }
 
       if (!isTyping && currentQ.type === "rating") {
-        if (["1", "2", "3", "4", "5"].includes(e.key)) {
-          e.preventDefault();
-          selectSingleAndMaybeAdvance(e.key);
+        if (/^[0-9]$/.test(e.key)) {
+          const num = Number(e.key);
+          const min = currentQ.scaleMin ?? (currentQ.variant === "nps" ? 0 : 1);
+          const max = currentQ.scaleMax ?? (currentQ.variant === "nps" ? 10 : 5);
+          if (num >= min && num <= max) {
+            e.preventDefault();
+            selectSingleAndMaybeAdvance(e.key);
+          }
         }
       }
     };
