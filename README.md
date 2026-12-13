@@ -197,3 +197,5 @@ To keep the project self-contained without requiring external API keys or third-
 - **Automations**, **Pages**, **Research Flow**, and **Integrations** provide local interactive UI simulations connected to your workspace forms where applicable.
 
 For a backend with a persistent disk, set `FORMFIELD_DB_PATH` to a database file under an existing mounted directory and `FORMFIELD_UPLOADS_DIR` to a directory on that volume. The serverless defaults use temporary storage. The [submission review](review/FINAL_SUBMISSION_REPORT.md) records the deployment verification status.
+
+The free Render deployment uses the Turso and Cloudinary options in [render.yaml](render.yaml). See the [hosted acceptance checklist](review/DEPLOYMENT_CHECKLIST.md) for backup, cutover and restart verification. Run the browser regression with `sh review/scripts/run-browser.sh` after building the frontend, and the local restart check with `python3 review/scripts/restart.py`.

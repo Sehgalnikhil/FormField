@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Pause, Play, Pencil, Send, X } from "lucide-react";
 import { ShowcaseVideo } from "./ShowcaseVideo";
 
@@ -39,8 +39,10 @@ export function HeroSection() {
     target: sectionRef,
     offset: ["start start", "end start"],
   });
-  const showcaseY = useTransform(scrollYProgress, [0, 1], [0, -28]);
-  const showcaseScale = useTransform(scrollYProgress, [0, 1], [1, 0.975]);
+  const rawShowcaseY = useTransform(scrollYProgress, [0, 1], [0, -28]);
+  const rawShowcaseScale = useTransform(scrollYProgress, [0, 1], [1, 0.975]);
+  const showcaseY = useSpring(rawShowcaseY, { stiffness: 280, damping: 32, mass: 0.5 });
+  const showcaseScale = useSpring(rawShowcaseScale, { stiffness: 280, damping: 32, mass: 0.5 });
 
   const update = useCallback((fraction:number)=>{if(progress.current)progress.current.style.transform='scaleX('+fraction+')';},[]);
   function select(index:number, focus = false) {

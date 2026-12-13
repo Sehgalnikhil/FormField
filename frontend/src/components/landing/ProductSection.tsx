@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ShowcaseVideo } from "./ShowcaseVideo";
 import { TiltCard } from "./TiltCard";
 import { FeatureReveal } from "./FeatureReveal";
@@ -39,9 +39,14 @@ export function ProductSection({
     offset: ["start end", "end start"],
   });
 
-  const mediaY = useTransform(scrollYProgress, [0, 0.5, 1], [48, 0, -34]);
-  const mediaScale = useTransform(scrollYProgress, [0, 0.35, 0.75, 1], [0.91, 1, 1, 0.96]);
-  const mediaRotateX = useTransform(scrollYProgress, [0, 0.4, 1], [7, 0, -4]);
+  const rawY = useTransform(scrollYProgress, [0, 0.5, 1], [48, 0, -34]);
+  const rawScale = useTransform(scrollYProgress, [0, 0.35, 0.75, 1], [0.91, 1, 1, 0.96]);
+  const rawRotateX = useTransform(scrollYProgress, [0, 0.4, 1], [7, 0, -4]);
+
+  const springCfg = { stiffness: 280, damping: 32, mass: 0.5 };
+  const mediaY = useSpring(rawY, springCfg);
+  const mediaScale = useSpring(rawScale, springCfg);
+  const mediaRotateX = useSpring(rawRotateX, springCfg);
 
   return (
     <section ref={sectionRef} id={id} className={"ff-product " + id}>

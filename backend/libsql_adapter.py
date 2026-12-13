@@ -12,6 +12,7 @@ import base64
 import json
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 
@@ -96,12 +97,16 @@ class LibSQLCursor:
 
 def _normalize_http_url(database_url: str) -> str:
     url = database_url.strip().rstrip("/")
-    if url.startswith("libsql://"):
-        return "https://" + url[len("libsql://") :]
-    if url.startswith("wss://"):
-        return "https://" + url[len("wss://") :]
-    if url.startswith("ws://"):
-        return "http://" + url[len("ws://") :]
+    scheme, separator, rest = url.partition("://")
+    normalized_scheme = {"libsql": "https", "wss": "https", "ws": "http"}.get(scheme, scheme)
+    url = normalized_scheme + separator + rest
+    parsed = urlsplit(url)
+    if not parsed.hostname or parsed.username is not None or parsed.password is not None:
+        raise ValueError("Configure a database hostname and supply credentials separately")
+    if parsed.scheme != "https" and not (
+        parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+    ):
+        raise ValueError("Remote database connections require HTTPS")
     return url
 
 

@@ -119,6 +119,15 @@ def _make_hrana_handler(state: _MockHranaState, expected_token: str):
 
 
 class TestTursoAndStorageAdapters(unittest.TestCase):
+    def test_remote_database_requires_encrypted_transport(self):
+        for scheme in ("http", "ws"):
+            with self.subTest(scheme=scheme), self.assertRaises(ValueError):
+                LibSQLConnection(f"{scheme}://database.example.test")
+        self.assertEqual(LibSQLConnection("libsql://db.example.test").base_url,
+                         "https://db.example.test")
+        self.assertEqual(LibSQLConnection("http://localhost:8080").base_url,
+                         "http://localhost:8080")
+
     def test_libsql_adapter_schema_seed_fk_and_queries(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_file = Path(tmpdir) / "mock_turso.db"

@@ -3,7 +3,7 @@ import { LandingDialog } from "./LandingDialog";
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import { ShowcaseVideo } from "./ShowcaseVideo";
 import { X, Check } from "lucide-react";
 
@@ -37,8 +37,10 @@ export function FinalCtaSection() {
     target: sectionRef,
     offset: ["start end", "end end"],
   });
-  const copyY = useTransform(scrollYProgress, [0, 1], [24, 0]);
-  const copyOpacity = useTransform(scrollYProgress, [0, 0.65, 1], [0.25, 1, 1]);
+  const rawCopyY = useTransform(scrollYProgress, [0, 1], [24, 0]);
+  const rawCopyOpacity = useTransform(scrollYProgress, [0, 0.65, 1], [0.25, 1, 1]);
+  const copyY = useSpring(rawCopyY, { stiffness: 280, damping: 32, mass: 0.5 });
+  const copyOpacity = useSpring(rawCopyOpacity, { stiffness: 280, damping: 32, mass: 0.5 });
 
   return (
     <section ref={sectionRef} id="pricing" className="ff-closing">
