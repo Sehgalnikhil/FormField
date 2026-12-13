@@ -8,7 +8,6 @@ import { demoAuth, DemoSession } from "@/lib/auth";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { AIAssistantPanel, AIChatMessage } from "@/components/workspace/AIAssistantPanel";
 import { AccountHeader } from "@/components/workspace/AccountHeader";
-import { ResponseUsageBanner } from "@/components/workspace/ResponseUsageBanner";
 import { WorkspaceTabs, WorkspaceTabId } from "@/components/workspace/WorkspaceTabs";
 import { WorkspaceSidebar } from "@/components/workspace/WorkspaceSidebar";
 import {
@@ -138,7 +137,6 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
   const [orgName, setOrgName] = useState("Demo Organization");
   const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
   const [orgDraft, setOrgDraft] = useState("Demo Organization");
-  const [bannerVisible, setBannerVisible] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>(
     paramTab || defaultTab
   );
@@ -517,18 +515,6 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
         }}
         onOpenComingSoon={(feat) => setComingSoonFeature(feat)}
       />
-
-      {/* Response Allowance Banner (only on Forms & Insights per reference) */}
-      {(activeTab === "forms" || activeTab === "insights") && (
-        <ResponseUsageBanner
-          totalResponses={totalResponses}
-          visible={bannerVisible}
-          onDismiss={() => setBannerVisible(false)}
-          onAction={() =>
-            setComingSoonFeature("Demo Plan Allowance (100 responses/month)")
-          }
-        />
-      )}
 
       {/* Primary Application Tabs */}
       <WorkspaceTabs activeTab={activeTab} onChange={setActiveTab} />
