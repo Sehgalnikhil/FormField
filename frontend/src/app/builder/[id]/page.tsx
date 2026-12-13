@@ -694,26 +694,36 @@ function BuilderContent() {
         </div>
       ) : activeTopTab === "workflow" ? (
         <main className="flex-1 overflow-y-auto bg-[#F6F6F6] p-6 sm:p-10">
-          <div className="mx-auto max-w-3xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-[20px] font-medium text-[#29252B]">
+          <div className="mx-auto max-w-[820px] space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#E7D8FA] bg-[#F5EEFD] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7C3AED]">
+                  <GitBranch className="h-3 w-3" />
+                  Workflow &amp; Logic
+                </div>
+                <h2 className="text-[26px] sm:text-[30px] font-bold tracking-[-0.03em] text-[#191919] leading-tight">
                   Form Flow &amp; Logic Overview
                 </h2>
-                <p className="text-[13px] text-[#666666]">
-                  Click any step below to jump directly to editing it in Content.
+                <p className="text-[14px] font-normal text-[#666666] leading-relaxed">
+                  Click any step below to edit it in Content, or add conditional branches to route respondents.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveTopTab("content")}
-                className="rounded-[8px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white"
-              >
-                Back to Content
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="hidden sm:inline-flex items-center rounded-full border border-[#E5E5E5] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#555555]">
+                  {form.questions.length} {form.questions.length === 1 ? "step" : "steps"} ·{" "}
+                  {form.questions.reduce((acc, q) => acc + (q.logicRules?.length || 0), 0)} branches
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTopTab("content")}
+                  className="rounded-[10px] bg-[#29252B] px-4 py-2.5 text-[13px] font-semibold tracking-[-0.01em] text-white shadow-xs hover:bg-[#3C323F] transition-all"
+                >
+                  Back to Content
+                </button>
+              </div>
             </div>
 
-            <div className="space-y-3 pt-2">
+            <div className="relative space-y-3.5 pt-1">
               {welcome.enabled && (
                 <button
                   type="button"
@@ -721,12 +731,22 @@ function BuilderContent() {
                     setSelection({ kind: "welcome" });
                     setActiveTopTab("content");
                   }}
-                  className="w-full flex items-center justify-between rounded-[12px] border border-[#E5E5E5] bg-white p-4 text-left hover:border-[#3C323F]"
+                  className="group w-full flex items-center justify-between rounded-[14px] border border-[#E5E5E5] bg-white p-4 sm:p-5 text-left shadow-[0_1px_2px_rgba(25,25,25,0.03)] hover:border-[#8F43EE] hover:shadow-[0_4px_14px_rgba(143,67,238,0.08)] transition-all"
                 >
-                  <span className="text-[13.5px] font-medium">
-                    Welcome Screen: {welcome.title}
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-[#666666]" />
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#F5EEFD] text-[12px] font-bold text-[#7C3AED]">
+                      W
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#191919]">
+                        Welcome Screen: {welcome.title}
+                      </p>
+                      <p className="text-[12.5px] font-normal text-[#666666] mt-0.5">
+                        Entry screen · Click to edit in Content
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#888888] group-hover:text-[#7C3AED] group-hover:translate-x-0.5 transition-all" />
                 </button>
               )}
 
@@ -738,29 +758,51 @@ function BuilderContent() {
                     : q.type === "yes_no"
                     ? ["Yes", "No"]
                     : [];
+                const formattedType = q.type
+                  .split("_")
+                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                  .join(" ");
                 return (
                   <div
                     key={q.id}
-                    className="rounded-[12px] border border-[#E5E5E5] bg-white p-4 space-y-3"
+                    className="rounded-[14px] border border-[#E5E5E5] bg-white p-4 sm:p-5 space-y-3.5 shadow-[0_1px_2px_rgba(25,25,25,0.03)] hover:border-[#D3C4E8] transition-all"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start sm:items-center justify-between gap-3">
                       <button
                         type="button"
                         onClick={() => {
                           setSelection({ kind: "question", id: q.id });
                           setActiveTopTab("content");
                         }}
-                        className="flex items-center gap-3 text-left hover:opacity-80"
+                        className="flex items-start sm:items-center gap-3.5 text-left hover:opacity-85 transition-opacity min-w-0"
                       >
-                        <GitBranch className="h-4 w-4 text-[#8F43EE]" />
-                        <div>
-                          <p className="text-[13.5px] font-medium text-[#29252B]">
-                            {idx + 1}. {q.title || "Untitled question"}
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#F5EEFD] text-[13px] font-bold text-[#7C3AED]">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[15.5px] font-semibold tracking-[-0.015em] text-[#191919] leading-snug">
+                            {q.title || "Untitled question"}
                           </p>
-                          <p className="text-[11.5px] text-[#666666]">
-                            {q.type.replace("_", " ")} ·{" "}
-                            {q.required ? "Required" : "Optional"}
-                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[#F4F4F5] px-2 py-0.5 text-[11.5px] font-medium text-[#555555]">
+                              <GitBranch className="h-3 w-3 text-[#8F43EE]" />
+                              {formattedType}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11.5px] font-medium ${
+                                q.required
+                                  ? "bg-[#F5EEFD] text-[#6D28D9]"
+                                  : "bg-[#F5F5F7] text-[#666666]"
+                              }`}
+                            >
+                              {q.required ? "Required" : "Optional"}
+                            </span>
+                            {rules.length > 0 && (
+                              <span className="inline-flex items-center rounded-md bg-[#EFF8F7] px-2 py-0.5 text-[11.5px] font-semibold text-[#1F7A70]">
+                                {rules.length} {rules.length === 1 ? "branch" : "branches"}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </button>
 
@@ -784,7 +826,7 @@ function BuilderContent() {
                             );
                             scheduleAutosave({ ...form, questions: updated });
                           }}
-                          className="rounded-[7px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6]"
+                          className="shrink-0 rounded-[9px] border border-[#E5E5E5] bg-[#FAFAFB] px-3 py-1.5 text-[12.5px] font-semibold text-[#29252B] hover:border-[#8F43EE] hover:bg-[#F5EEFD] hover:text-[#6D28D9] transition-colors"
                         >
                           + Add branch
                         </button>
@@ -792,13 +834,13 @@ function BuilderContent() {
                     </div>
 
                     {rules.length > 0 && (
-                      <div className="space-y-2 border-t border-[#F0F0F0] pt-3">
+                      <div className="space-y-2.5 border-t border-[#F0F0F0] pt-3.5">
                         {rules.map((rule, rIdx) => (
                           <div
                             key={rIdx}
-                            className="flex flex-wrap items-center gap-2 text-[12.5px]"
+                            className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-[#EFEFF1] bg-[#FAF9FB] px-3.5 py-2.5 text-[13px]"
                           >
-                            <span className="text-[#666666]">If answer is</span>
+                            <span className="font-medium text-[#666666]">If answer is</span>
                             <select
                               value={rule.answer}
                               onChange={(e) => {
@@ -816,7 +858,7 @@ function BuilderContent() {
                                   ),
                                 });
                               }}
-                              className="rounded-[6px] border border-[#E5E5E5] bg-white px-2 py-1 text-[#29252B]"
+                              className="rounded-[8px] border border-[#E2E1E6] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[#191919] focus:border-[#8F43EE] focus:outline-none"
                             >
                               {answerOptions.map((opt) => (
                                 <option key={opt} value={opt}>
@@ -824,7 +866,7 @@ function BuilderContent() {
                                 </option>
                               ))}
                             </select>
-                            <span className="text-[#666666]">jump to</span>
+                            <span className="font-medium text-[#666666]">jump to</span>
                             <select
                               value={rule.jumpToQuestionId}
                               onChange={(e) => {
@@ -842,7 +884,7 @@ function BuilderContent() {
                                   ),
                                 });
                               }}
-                              className="rounded-[6px] border border-[#E5E5E5] bg-white px-2 py-1 text-[#29252B]"
+                              className="rounded-[8px] border border-[#E2E1E6] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[#191919] focus:border-[#8F43EE] focus:outline-none"
                             >
                               {form.questions
                                 .filter((_, qIdx) => qIdx > idx)
@@ -869,7 +911,7 @@ function BuilderContent() {
                                   ),
                                 });
                               }}
-                              className="ml-auto text-[12px] text-rose-600 hover:underline"
+                              className="ml-auto text-[12.5px] font-medium text-rose-600 hover:text-rose-700 hover:underline"
                             >
                               Remove
                             </button>
@@ -887,12 +929,22 @@ function BuilderContent() {
                   setSelection({ kind: "ending" });
                   setActiveTopTab("content");
                 }}
-                className="w-full flex items-center justify-between rounded-[12px] border border-[#E5E5E5] bg-white p-4 text-left hover:border-[#3C323F]"
+                className="group w-full flex items-center justify-between rounded-[14px] border border-[#E5E5E5] bg-white p-4 sm:p-5 text-left shadow-[0_1px_2px_rgba(25,25,25,0.03)] hover:border-[#1F7A70] hover:shadow-[0_4px_14px_rgba(31,122,112,0.08)] transition-all"
               >
-                <span className="text-[13.5px] font-medium">
-                  Ending Screen A: {ending.title}
-                </span>
-                <Check className="h-4 w-4 text-[#1F7A70]" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#EFF8F7] text-[#1F7A70]">
+                    <Check className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[#191919]">
+                      Ending Screen A: {ending.title}
+                    </p>
+                    <p className="text-[12.5px] font-normal text-[#666666] mt-0.5">
+                      Completion screen · Click to customize
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#888888] group-hover:text-[#1F7A70] group-hover:translate-x-0.5 transition-all" />
               </button>
             </div>
           </div>
