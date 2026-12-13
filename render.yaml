@@ -2,16 +2,23 @@ services:
   - type: web
     name: formfield-api
     runtime: python
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
-    disk:
-      name: formfield-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
-      - key: FORMFIELD_DB_PATH
-        value: /data/typeform_clone.db
-      - key: FORMFIELD_UPLOADS_DIR
-        value: /data/uploads
+      - key: FORMFIELD_REQUIRE_PERSISTENT_DB
+        value: "true"
+      - key: FORMFIELD_REQUIRE_PERSISTENT_STORAGE
+        value: "true"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

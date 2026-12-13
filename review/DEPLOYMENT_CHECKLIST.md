@@ -1,9 +1,10 @@
-# Deployment Checklist
+# Deployment Checklist (Zero-Cost Persistent Production)
 
 - [x] `frontend/` Next.js production build passes (`npm run lint && npm run build`, `0` errors, `0` warnings).
-- [x] `backend/` FastAPI supports `FORMFIELD_DB_PATH` and `FORMFIELD_UPLOADS_DIR` (`backend/database.py`, `backend/main.py`) with automatic `mkdir(parents=True, exist_ok=True)`.
-- [x] Local persistent-volume restart test passed (`FORMFIELD_DB_PATH` + `FORMFIELD_UPLOADS_DIR`: `formSurvived: true`, `responseSurvived: true`, `fileSurvived: true` across `uvicorn` restart).
-- [x] `render.yaml` added at repo root for Render Web Service with 1GB persistent disk mounted at `/data`.
-- [x] `backend/.env.example` documents `FORMFIELD_DB_PATH` and `FORMFIELD_UPLOADS_DIR`.
-- [x] CORS configured for `localhost:3000`, `127.0.0.1:3000`, and `https://*.vercel.app`.
-- [ ] **Hosted Persistent-Volume Acceptance Test (UNVERIFIED)**: Current hosted backend (`https://form-field-beta.vercel.app`) runs on Vercel Serverless (`/tmp` ephemeral storage). Deploy `backend/` on Render using `render.yaml` (or Railway Volume), set `NEXT_PUBLIC_API_URL` on Vercel `formfield` (`prj_CLKnsPvzVFkQDQXipmvPLIjECCuI`), redeploy frontend, and run the 12-step hosted persistence test.
+- [x] `backend/libsql_adapter.py` implements a zero-dependency Turso/libSQL Hrana v2 HTTP adapter (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`), while preserving native `sqlite3` for local development.
+- [x] `backend/database.py` enforces `FORMFIELD_REQUIRE_PERSISTENT_DB=true` (never silently falls back to ephemeral local SQLite in production).
+- [x] `backend/storage.py` implements free-tier Cloudinary signed uploads (`type=authenticated` for private respondent uploads, served via `/api/uploads/{form_id}/{filename}`) and preserves local disk storage for development, while enforcing `FORMFIELD_REQUIRE_PERSISTENT_STORAGE=true`.
+- [x] `backend/test_adapters.py` (`3/3` OK) and `backend/test_api.py` (`4/4` OK) pass locally.
+- [x] `render.yaml` updated to `plan: free` with `FORMFIELD_REQUIRE_PERSISTENT_DB=true`, `FORMFIELD_REQUIRE_PERSISTENT_STORAGE=true`, and sync-false placeholders for Turso and Cloudinary secrets.
+- [x] Vercel `NEXT_PUBLIC_API_URL` updated to `https://formfield-1-v290.onrender.com` (`dpl_Ex3L5QmedjzSxWsRnhr6SAneRZ6J` READY at `https://formfield-swart.vercel.app`).
+- [ ] **Hosted Turso + Cloudinary + Render Restart Acceptance Test (PENDING CREDENTIALS)**: Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in Render Dashboard (`formfield-1-v290`), redeploy Render, verify `/api/health` returns `{"status":"ok","database":"turso","storage":"cloudinary"}`, and run the create → publish → submit → upload → Render restart → retrieve acceptance test.

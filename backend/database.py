@@ -3,7 +3,9 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Union
+
+from libsql_adapter import LibSQLConnection
 
 DB_PATH = Path(os.environ["FORMFIELD_DB_PATH"]) if os.environ.get("FORMFIELD_DB_PATH") else (
     Path("/tmp/typeform_clone.db")
@@ -13,32 +15,55 @@ DB_PATH = Path(os.environ["FORMFIELD_DB_PATH"]) if os.environ.get("FORMFIELD_DB_
 _INITIALIZED = False
 
 
-def get_connection() -> sqlite3.Connection:
-    global _INITIALIZED
+def get_db_mode() -> str:
+    if os.environ.get("TURSO_DATABASE_URL", "").strip():
+        return "turso"
+    return "sqlite"
+
+
+def _require_persistent_db_guard() -> None:
+    require_persistent = os.environ.get("FORMFIELD_REQUIRE_PERSISTENT_DB", "").strip().lower() in ("1", "true", "yes")
+    if require_persistent and not os.environ.get("TURSO_DATABASE_URL", "").strip() and not os.environ.get("FORMFIELD_DB_PATH", "").strip():
+        raise RuntimeError(
+            "Persistent database required in production: configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN "
+            "(or FORMFIELD_DB_PATH on a mounted persistent disk)."
+        )
+
+
+def _open_raw_connection() -> Union[sqlite3.Connection, LibSQLConnection]:
+    _require_persistent_db_guard()
+    turso_url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    if turso_url:
+        turso_token = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+        is_local_sqld = turso_url.startswith("http://127.0.0.1") or turso_url.startswith("http://localhost")
+        if not turso_token and not is_local_sqld:
+            raise RuntimeError("TURSO_AUTH_TOKEN must be set when TURSO_DATABASE_URL is configured.")
+        return LibSQLConnection(turso_url, turso_token)
+
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    if not _INITIALIZED or not DB_PATH.exists():
-        conn = sqlite3.connect(DB_PATH)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON;")
-        try:
-            _init_schema(conn)
-        except Exception:
-            conn.close()
-            raise
-        _INITIALIZED = True
-        return conn
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
 
+def get_connection() -> Union[sqlite3.Connection, LibSQLConnection]:
+    global _INITIALIZED
+    conn = _open_raw_connection()
+    needs_init = not _INITIALIZED or (get_db_mode() == "sqlite" and not DB_PATH.exists())
+    if needs_init:
+        try:
+            _init_schema(conn)
+        except Exception:
+            conn.close()
+            raise
+        _INITIALIZED = True
+    return conn
+
+
 def init_db() -> None:
     global _INITIALIZED
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
+    conn = _open_raw_connection()
     try:
         _init_schema(conn)
         _INITIALIZED = True
@@ -93,6 +118,22 @@ def _init_schema(conn: sqlite3.Connection) -> None:
 
             CREATE INDEX IF NOT EXISTS idx_responses_form_id ON responses(form_id);
             CREATE INDEX IF NOT EXISTS idx_form_events_form_id ON form_events(form_id);
+
+            CREATE TABLE IF NOT EXISTS uploads (
+                id TEXT PRIMARY KEY,
+                scope TEXT NOT NULL DEFAULT 'response',
+                form_id TEXT NOT NULL DEFAULT '',
+                stored_name TEXT NOT NULL,
+                original_name TEXT NOT NULL,
+                content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                storage_provider TEXT NOT NULL DEFAULT 'local',
+                remote_public_id TEXT NOT NULL DEFAULT '',
+                remote_resource_type TEXT NOT NULL DEFAULT 'raw',
+                remote_url TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_uploads_scope_form_name ON uploads(scope, form_id, stored_name);
             """
         )
         conn.commit()

@@ -79,9 +79,28 @@ npm run build
 npm run start -- -p 3000
 ```
 
-### 3. Persistent-Volume Deployment (Render)
+### 3. Zero-Cost Persistent Production Deployment (Render Free + Turso + Cloudinary)
 
-For durable cloud SQLite and uploaded media persistence across restarts, deploy `backend/` using the included `render.yaml` (mounts a 1 GB persistent disk at `/data` with `FORMFIELD_DB_PATH=/data/typeform_clone.db` and `FORMFIELD_UPLOADS_DIR=/data/uploads`), then set `NEXT_PUBLIC_API_URL` on the Vercel `frontend` project to your Render service URL.
+Local development uses **native SQLite** (`backend/typeform_clone.db`) and local disk uploads (`backend/uploads/`).  
+Production runs on **Render Free** using **SQLite-compatible libSQL (Turso)** for the database and **Cloudinary Free Tier** for persistent file storage (`type=authenticated` for private respondent uploads).
+
+1. **Create a free Turso database** (no credit card required):
+   - Sign in at `https://turso.tech` (GitHub login).
+   - Create a database (e.g., `formfield`) and generate an auth token (`turso db tokens create formfield`).
+   - Copy `TURSO_DATABASE_URL` (`libsql://...turso.io`) and `TURSO_AUTH_TOKEN`.
+2. **Create a free Cloudinary account** (no credit card required):
+   - Sign up at `https://cloudinary.com`.
+   - From **Dashboard → API Keys**, copy `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
+3. **Configure Render Free (`formfield-api`) Environment Variables** in Render Dashboard → **Environment**:
+   - `FORMFIELD_REQUIRE_PERSISTENT_DB=true`
+   - `FORMFIELD_REQUIRE_PERSISTENT_STORAGE=true`
+   - `TURSO_DATABASE_URL=libsql://...`
+   - `TURSO_AUTH_TOKEN=...`
+   - `CLOUDINARY_CLOUD_NAME=...`
+   - `CLOUDINARY_API_KEY=...`
+   - `CLOUDINARY_API_SECRET=...`
+4. **Trigger a Render manual deploy** and verify `GET https://formfield-1-v290.onrender.com/api/health` returns `{"status":"ok","database":"turso","storage":"cloudinary"}`.
+5. **Vercel Frontend (`formfield-swart.vercel.app`)**: `NEXT_PUBLIC_API_URL` points to `https://formfield-1-v290.onrender.com`.
 
 ---
 

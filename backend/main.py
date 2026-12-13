@@ -14,14 +14,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from database import get_connection, init_db
-
-UPLOADS_DIR = Path(os.environ["FORMFIELD_UPLOADS_DIR"]) if os.environ.get("FORMFIELD_UPLOADS_DIR") else (
-    Path("/tmp/uploads")
-    if os.environ.get("VERCEL")
-    else Path(__file__).parent / "uploads"
+from database import get_connection, get_db_mode, init_db
+from storage import (
+    ALLOWED_MEDIA_EXTENSIONS,
+    BLOCKED_RESPONSE_EXTENSIONS,
+    fetch_cloudinary_authenticated_bytes,
+    fetch_remote_bytes,
+    get_storage_mode,
+    get_uploads_dir,
+    save_media_upload,
+    save_response_upload,
 )
-UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+UPLOADS_DIR = get_uploads_dir()
 
 
 @asynccontextmanager
@@ -193,7 +198,16 @@ def root_health():
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok"}
+    conn = get_connection()
+    try:
+        conn.execute("SELECT 1").fetchone()
+    finally:
+        conn.close()
+    return {
+        "status": "ok",
+        "database": get_db_mode(),
+        "storage": get_storage_mode(),
+    }
 
 
 @app.get("/api/forms")
@@ -578,16 +592,61 @@ async def upload_public_file(slug: str, file: UploadFile = File(...)):
     finally:
         conn.close()
 
+    orig_name = Path(file.filename or "upload.bin").name
+    ext = Path(orig_name).suffix.lower()
+    if ext in BLOCKED_RESPONSE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"File type {ext} is not allowed")
+
     content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="File exceeds 10 MB limit")
 
-    orig_name = Path(file.filename or "upload.bin").name
     safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "upload.bin"
     stored_name = f"{uuid.uuid4().hex[:8]}_{safe_name}"
-    target_dir = UPLOADS_DIR / form_id
-    target_dir.mkdir(parents=True, exist_ok=True)
-    (target_dir / stored_name).write_bytes(content)
+    content_type = file.content_type or "application/octet-stream"
+
+    try:
+        stored_meta = save_response_upload(
+            form_id=form_id,
+            stored_name=stored_name,
+            original_name=orig_name,
+            content=content,
+            content_type=content_type,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO uploads (
+                id, scope, form_id, stored_name, original_name, content_type,
+                size_bytes, storage_provider, remote_public_id, remote_resource_type,
+                remote_url, created_at
+            )
+            VALUES (?, 'response', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"upl-{uuid.uuid4().hex[:10]}",
+                form_id,
+                stored_name,
+                orig_name,
+                content_type,
+                len(content),
+                stored_meta["storage_provider"],
+                stored_meta["remote_public_id"],
+                stored_meta["remote_resource_type"],
+                stored_meta["remote_url"],
+                now,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
     size_kb = max(1, round(len(content) / 1024))
     return {
@@ -601,7 +660,39 @@ async def upload_public_file(slug: str, file: UploadFile = File(...)):
 def download_uploaded_file(form_id: str, filename: str):
     safe_form = re.sub(r"[^a-zA-Z0-9_-]", "", form_id)
     safe_file = Path(filename).name
-    target = UPLOADS_DIR / safe_form / safe_file
+
+    conn = get_connection()
+    try:
+        meta = conn.execute(
+            """
+            SELECT * FROM uploads
+            WHERE scope = 'response' AND form_id = ? AND stored_name = ?
+            """,
+            (safe_form, safe_file),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    if meta and meta["storage_provider"] == "cloudinary":
+        try:
+            data = fetch_cloudinary_authenticated_bytes(
+                public_id=meta["remote_public_id"],
+                resource_type=meta["remote_resource_type"] or "raw",
+                delivery_type="authenticated",
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+        disp_name = re.sub(r'["\\/\r\n]', "_", meta["original_name"] or safe_file)
+        return Response(
+            content=data,
+            media_type=meta["content_type"] or "application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{disp_name}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    target = get_uploads_dir() / safe_form / safe_file
     if not target.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(target, filename=safe_file)
@@ -613,13 +704,60 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 @app.post("/api/media/upload")
 async def upload_media_file(file: UploadFile = File(...)):
+    orig_name = Path(file.filename or "image.png").name
+    ext = Path(orig_name).suffix.lower()
+    if ext not in ALLOWED_MEDIA_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"Unsupported image format: {ext or 'unknown'}")
+
     content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty")
     if len(content) > 4 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image exceeds 4 MB limit")
-    orig_name = Path(file.filename or "image.png").name
+
     safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "image.png"
     stored_name = f"{uuid.uuid4().hex[:8]}_{safe_name}"
-    (MEDIA_DIR / stored_name).write_bytes(content)
+    content_type = file.content_type or "image/png"
+
+    try:
+        stored_meta = save_media_upload(
+            stored_name=stored_name,
+            original_name=orig_name,
+            content=content,
+            content_type=content_type,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+    now = datetime.now(timezone.utc).isoformat()
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO uploads (
+                id, scope, form_id, stored_name, original_name, content_type,
+                size_bytes, storage_provider, remote_public_id, remote_resource_type,
+                remote_url, created_at
+            )
+            VALUES (?, 'media', '', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"med-{uuid.uuid4().hex[:10]}",
+                stored_name,
+                orig_name,
+                content_type,
+                len(content),
+                stored_meta["storage_provider"],
+                stored_meta["remote_public_id"],
+                stored_meta["remote_resource_type"],
+                stored_meta["remote_url"],
+                now,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
     return {
         "fileName": orig_name,
         "url": f"/api/media/{stored_name}",
@@ -630,9 +768,27 @@ async def upload_media_file(file: UploadFile = File(...)):
 @app.get("/api/media")
 def list_media_files():
     items = []
+    seen = set()
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM uploads WHERE scope = 'media' ORDER BY created_at DESC"
+        ).fetchall()
+        for row in rows:
+            seen.add(row["stored_name"])
+            items.append(
+                {
+                    "fileName": row["original_name"],
+                    "url": f"/api/media/{row['stored_name']}",
+                    "sizeKb": max(1, round((row["size_bytes"] or 0) / 1024)),
+                }
+            )
+    finally:
+        conn.close()
+
     if MEDIA_DIR.exists():
         for p in sorted(MEDIA_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
-            if p.is_file():
+            if p.is_file() and p.name not in seen:
                 items.append(
                     {
                         "fileName": p.name.split("_", 1)[-1] if "_" in p.name else p.name,
@@ -646,6 +802,26 @@ def list_media_files():
 @app.get("/api/media/{filename}")
 def serve_media_file(filename: str):
     safe_file = Path(filename).name
+    conn = get_connection()
+    try:
+        meta = conn.execute(
+            "SELECT * FROM uploads WHERE scope = 'media' AND stored_name = ?",
+            (safe_file,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    if meta and meta["storage_provider"] == "cloudinary" and meta["remote_url"]:
+        try:
+            data = fetch_remote_bytes(meta["remote_url"])
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to fetch media: {exc}")
+        return Response(
+            content=data,
+            media_type=meta["content_type"] or "image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     target = MEDIA_DIR / safe_file
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Media file not found")
