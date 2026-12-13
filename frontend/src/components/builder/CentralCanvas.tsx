@@ -83,7 +83,12 @@ export function CentralCanvas({
         style={{
           backgroundColor: canvasBg,
           color: textColor,
-          fontFamily: theme.fontFamily || "inherit",
+          fontFamily:
+            !theme.fontFamily ||
+            theme.fontFamily === "Plus Jakarta Sans" ||
+            theme.fontFamily === "Inter"
+              ? "var(--font-inter), system-ui, -apple-system, sans-serif"
+              : theme.fontFamily,
           backgroundImage: theme.backgroundImage
             ? `url(${theme.backgroundImage})`
             : undefined,
@@ -137,7 +142,7 @@ export function CentralCanvas({
                         value={qItem.title}
                         onChange={(e) => onUpdateQuestion(qItem.id, { title: e.target.value })}
                         placeholder="Type your question here..."
-                        className="w-full bg-transparent text-[15px] font-medium focus:outline-none placeholder:opacity-50"
+                        className="w-full bg-transparent text-[15.5px] font-semibold tracking-[-0.015em] focus:outline-none placeholder:opacity-50"
                       />
                       {qItem.description && (
                         <p className="mt-0.5 text-[12px] italic opacity-75">{qItem.description}</p>
@@ -313,7 +318,7 @@ export function CentralCanvas({
                     }
                     placeholder="Your question here. Recall information with @"
                     aria-label="Question title"
-                    className="w-full bg-transparent text-[24px] font-normal leading-[1.3] focus:outline-none placeholder:italic placeholder:text-[#6B6B70]"
+                    className="w-full bg-transparent text-[24px] sm:text-[26px] font-semibold tracking-[-0.025em] leading-[1.28] focus:outline-none placeholder:font-normal placeholder:italic placeholder:text-[#6B6B70]"
                   />
 
                   <input
@@ -326,7 +331,7 @@ export function CentralCanvas({
                     }
                     placeholder="Description (optional)"
                     aria-label="Question description"
-                    className="mt-1 w-full bg-transparent text-[16px] font-normal italic focus:outline-none placeholder:italic placeholder:text-[#6B6B70] opacity-80"
+                    className="mt-1.5 w-full bg-transparent text-[15px] font-normal leading-[1.5] focus:outline-none placeholder:italic placeholder:text-[#6B6B70] opacity-80"
                   />
 
                   {/* Clickable @ Recall Pills for previous questions/fields */}

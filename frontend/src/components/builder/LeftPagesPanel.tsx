@@ -136,7 +136,7 @@ function SortableQuestionRow({
             {subLetter || index + 1}
           </span>
 
-          <span className="truncate text-[12.5px] font-normal">
+          <span className="truncate text-[13px] font-medium tracking-[-0.01em]">
             {question.title.trim() || "Untitled question"}
           </span>
         </div>
@@ -197,7 +197,7 @@ function SortableQuestionRow({
                   <span className="text-[11px] font-semibold text-[#666666] shrink-0">
                     {cLetter}
                   </span>
-                  <span className="truncate text-[12px] font-normal">
+                  <span className="truncate text-[12.5px] font-medium">
                     {child.title.trim() || "Untitled field"}
                   </span>
                 </div>
@@ -337,7 +337,7 @@ export function LeftPagesPanel({
         <button
           type="button"
           onClick={() => setModeMenuOpen((o) => !o)}
-          className="flex h-[43px] w-full items-center justify-between rounded-[12px] bg-[#F6F6F6] px-3 text-[13px] font-normal text-[#29252B] hover:bg-[#EFEFEF] transition-colors"
+          className="flex h-[43px] w-full items-center justify-between rounded-[12px] bg-[#F6F6F6] px-3 text-[13px] font-semibold text-[#29252B] hover:bg-[#EFEFEF] transition-colors"
         >
           <span className="flex items-center gap-2">
             <Sliders className="h-3.5 w-3.5 text-[#666666]" />
@@ -375,7 +375,7 @@ export function LeftPagesPanel({
       {/* Pages Panel */}
       <div className="flex-1 flex flex-col justify-between rounded-[12px] bg-[#F6F6F6] p-3 min-h-0 overflow-y-auto">
         <div>
-          <p className="text-[12px] font-medium text-[#666666] mb-2 px-1">
+          <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#666666] mb-2 px-1">
             Pages
           </p>
 

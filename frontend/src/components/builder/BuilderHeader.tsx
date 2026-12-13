@@ -67,7 +67,7 @@ export function BuilderHeader({
               onNavigateWorkspace();
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[13px] font-medium text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B] transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[13.5px] font-medium text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B] transition-colors shrink-0"
         >
           <FileText className="h-3.5 w-3.5" />
           <span>Forms</span>
@@ -80,7 +80,7 @@ export function BuilderHeader({
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
           aria-label="Form title"
-          className="min-w-[100px] max-w-[190px] sm:max-w-[260px] truncate rounded-[6px] px-2 py-1 text-[13.5px] font-medium text-[#29252B] hover:bg-[#F6F6F6] focus:bg-[#F6F6F6] focus:outline-none"
+          className="min-w-[100px] max-w-[190px] sm:max-w-[260px] truncate rounded-[6px] px-2 py-1 text-[14.5px] font-semibold tracking-[-0.015em] text-[#29252B] hover:bg-[#F6F6F6] focus:bg-[#F6F6F6] focus:outline-none"
         />
 
         <span className="hidden lg:inline-flex items-center gap-1 text-[11px] text-[#888888] ml-1 shrink-0">
@@ -126,10 +126,10 @@ export function BuilderHeader({
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`relative flex h-full items-center px-3.5 text-[13px] transition-colors ${
+              className={`relative flex h-full items-center px-3.5 text-[13.5px] transition-colors ${
                 active
-                  ? "font-medium text-[#29252B]"
-                  : "text-[#666666] hover:text-[#29252B]"
+                  ? "font-semibold text-[#29252B]"
+                  : "font-medium text-[#666666] hover:text-[#29252B]"
               }`}
             >
               {active && (
@@ -143,7 +143,7 @@ export function BuilderHeader({
           <button
             type="button"
             onClick={onShareClick}
-            className="relative flex h-full items-center px-3.5 text-[13px] text-[#666666] hover:text-[#29252B] transition-colors"
+            className="relative flex h-full items-center px-3.5 text-[13.5px] font-medium text-[#666666] hover:text-[#29252B] transition-colors"
           >
             <span>Share</span>
           </button>
@@ -151,7 +151,7 @@ export function BuilderHeader({
         {formId && (
           <Link
             href={`/results/${formId}`}
-            className="relative flex h-full items-center px-3.5 text-[13px] text-[#666666] hover:text-[#29252B] transition-colors"
+            className="relative flex h-full items-center px-3.5 text-[13.5px] font-medium text-[#666666] hover:text-[#29252B] transition-colors"
           >
             <span>Results</span>
           </Link>
