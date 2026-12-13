@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Trash2, Star, Calendar, Clock, Upload, PenTool, ChevronDown } from "lucide-react";
+import { Trash2, Star, Calendar, Clock, Upload, PenTool, ChevronDown, Monitor, Smartphone, ArrowRight, Check } from "lucide-react";
 import {
   EndingScreen,
   FormTheme,
@@ -11,9 +11,11 @@ import {
 } from "@/lib/api";
 import { EditorSelection } from "./LeftPagesPanel";
 import { getFormStrings } from "@/lib/formI18n";
+import { getQuestionTypeMeta } from "./questionTypes";
 
 interface CentralCanvasProps {
   device: "desktop" | "mobile";
+  onDeviceChange?: (device: "desktop" | "mobile") => void;
   theme: FormTheme;
   questions: QuestionItem[];
   selection: EditorSelection;
@@ -38,6 +40,7 @@ const COUNTRY_CODES = [
 
 export function CentralCanvas({
   device,
+  onDeviceChange,
   theme,
   questions,
   selection,
@@ -78,6 +81,264 @@ export function CentralCanvas({
   const btnTextColor = theme.buttonTextColor || "#FFFFFF";
   const layoutMode = theme.layoutMode || "universal";
   const t = getFormStrings(theme.language);
+  const useSplitPreview =
+    layoutMode !== "classic" && selection.kind === "question" && Boolean(activeQ);
+  const activeMeta = activeQ
+    ? getQuestionTypeMeta(activeQ.type, activeQ.variant)
+    : null;
+  const previewBg =
+    canvasBg.toUpperCase() === "#FFFFFF"
+      ? "linear-gradient(135deg, #321647 0%, #1F1826 52%, #17151C 100%)"
+      : undefined;
+  const previewTextColor =
+    canvasBg.toUpperCase() === "#FFFFFF" ? "#FFFFFF" : textColor;
+
+  if (useSplitPreview && activeQ && activeMeta) {
+    const progressPct = Math.round(
+      ((qIndex + 1) / Math.max(1, questions.length)) * 100
+    );
+    return (
+      <div className="flex-1 flex flex-col items-center justify-start p-4 overflow-y-auto gap-3.5">
+        {/* Top Inline Question Editor Card */}
+        <div className="w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white px-5 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6B6670]">
+              {activeMeta.label}
+            </span>
+            <span className="text-[11.5px] text-[#8E8A96]">
+              Tip: type <code className="font-mono text-[#6D28D9]">@q1</code> to recall earlier answers
+            </span>
+          </div>
+
+          <input
+            type="text"
+            value={activeQ.title}
+            onChange={(e) =>
+              onUpdateQuestion(activeQ.id, { title: e.target.value })
+            }
+            placeholder="First, what's your name?"
+            aria-label="Question title"
+            className="w-full bg-transparent text-[20px] font-bold tracking-[-0.02em] leading-[1.3] text-[#191919] focus:outline-none placeholder:text-[#9CA3AF]"
+          />
+
+          <input
+            type="text"
+            value={activeQ.description}
+            onChange={(e) =>
+              onUpdateQuestion(activeQ.id, { description: e.target.value })
+            }
+            placeholder="Add an optional description or help text..."
+            aria-label="Question description"
+            className="w-full bg-transparent text-[13.5px] font-normal text-[#6B6670] focus:outline-none placeholder:text-[#9CA3AF]"
+          />
+
+          {qIndex > 0 && (
+            <div className="pt-1 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[#8E8A96]">Recall:</span>
+              {questions
+                .slice(0, qIndex)
+                .flatMap((prevQ) =>
+                  prevQ.children && prevQ.children.length > 0
+                    ? prevQ.children
+                    : [prevQ]
+                )
+                .filter((f) => f.title.trim())
+                .slice(0, 6)
+                .map((field) => (
+                  <button
+                    key={field.id}
+                    type="button"
+                    onClick={() => {
+                      const token = `@${field.title.trim()}`;
+                      const nextTitle = activeQ.title
+                        ? `${activeQ.title.trimEnd()} ${token}`
+                        : token;
+                      onUpdateQuestion(activeQ.id, { title: nextTitle });
+                    }}
+                    className="rounded-full border border-[#E6E2F0] bg-[#FAF8FF] px-2.5 py-0.5 text-[11px] font-medium text-[#6D28D9] hover:bg-[#F3EEFF] transition-colors"
+                  >
+                    @{field.title.trim()}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Live Preview Card */}
+        <div
+          className={`w-full max-w-[992px] rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden shadow-[0_10px_32px_rgba(25,25,25,0.08)] flex flex-col ${
+            device === "mobile" ? "max-w-[390px]" : ""
+          }`}
+        >
+          {/* Live Preview Toolbar */}
+          <div className="flex items-center justify-between border-b border-[#EAE8F2] bg-white px-4 py-2.5">
+            <span className="text-[12.5px] font-semibold text-[#191919]">
+              Live Preview
+            </span>
+            <div className="inline-flex items-center rounded-[8px] border border-[#EAE8F2] bg-[#F4F3F8] p-0.5">
+              <button
+                type="button"
+                onClick={() => onDeviceChange?.("desktop")}
+                className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  device === "desktop"
+                    ? "bg-white text-[#191919] shadow-2xs"
+                    : "text-[#6B6670] hover:text-[#191919]"
+                }`}
+              >
+                <Monitor className="h-3.5 w-3.5" />
+                <span>Desktop</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeviceChange?.("mobile")}
+                className={`inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  device === "mobile"
+                    ? "bg-white text-[#191919] shadow-2xs"
+                    : "text-[#6B6670] hover:text-[#191919]"
+                }`}
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Mobile</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Respondent Stage */}
+          <div
+            data-form-canvas="true"
+            style={{
+              backgroundColor: canvasBg,
+              backgroundImage: theme.backgroundImage
+                ? `url(${theme.backgroundImage})`
+                : previewBg,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              color: previewTextColor,
+              fontFamily:
+                !theme.fontFamily ||
+                theme.fontFamily === "Plus Jakarta Sans" ||
+                theme.fontFamily === "Inter"
+                  ? "var(--font-inter), system-ui, -apple-system, sans-serif"
+                  : theme.fontFamily,
+            }}
+            className="relative flex flex-col justify-between min-h-[360px]"
+          >
+            {/* Top Progress Strip */}
+            <div className="h-[3px] w-full bg-white/15">
+              <div
+                className="h-full bg-white/85 transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            {/* Center Question Preview */}
+            <div className="flex-1 flex items-center justify-center px-6 sm:px-14 py-10">
+              <div className="w-full max-w-[540px] space-y-5">
+                <div>
+                  <div className="flex items-center gap-1.5 text-[13px] font-semibold opacity-90">
+                    <span>{qIndex + 1}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                    {activeQ.required && (
+                      <span className="text-[#FB7185] text-[15px] leading-none">*</span>
+                    )}
+                  </div>
+                  <h2 className="mt-2 text-[26px] sm:text-[28px] font-semibold tracking-[-0.02em] leading-[1.22]">
+                    {activeQ.title.trim() || "Untitled question"}
+                  </h2>
+                  {activeQ.description.trim() && (
+                    <p className="mt-2 text-[15px] opacity-75 leading-[1.5]">
+                      {activeQ.description}
+                    </p>
+                  )}
+                </div>
+
+                {/* Answer Preview by Type */}
+                {activeQ.children && activeQ.children.length > 0 ? (
+                  <div className="space-y-3 pt-1">
+                    {activeQ.children.map((child) => (
+                      <div key={child.id} className="space-y-1">
+                        <div className="text-[13px] font-medium opacity-85">
+                          {child.title}
+                          {child.required && <span className="text-[#FB7185] ml-0.5">*</span>}
+                        </div>
+                        <div className="border-b border-current/30 pb-1.5 text-[15px] opacity-50">
+                          {child.placeholder || t.typeAnswer}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : activeQ.type === "multiple_choice" ||
+                  activeQ.type === "yes_no" ? (
+                  <div className="space-y-2 max-w-sm">
+                    {activeQ.options.map((opt, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2.5 rounded-[8px] border border-current/25 bg-white/10 px-3.5 py-2 text-[14px]"
+                      >
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-current/35 text-[11px] font-semibold">
+                          {String.fromCharCode(65 + idx)}
+                        </span>
+                        <span>{opt}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : activeQ.type === "rating" ? (
+                  <div className="flex items-center gap-2">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span
+                        key={n}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-current/25 bg-white/10"
+                      >
+                        <Star className="h-4 w-4" />
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="max-w-md border-b border-current/30 pb-2.5 text-[18px] opacity-45">
+                    {activeQ.placeholder?.trim() ||
+                      (activeQ.type === "email"
+                        ? "name@example.com"
+                        : activeQ.type === "long_text"
+                          ? t.longAnswer
+                          : t.typeAnswer)}
+                  </div>
+                )}
+
+                {/* Action Button */}
+                <div className="flex items-center gap-3 pt-1">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-[8px] px-4 py-2 text-[13.5px] font-semibold shadow-sm"
+                    style={{
+                      backgroundColor:
+                        canvasBg.toUpperCase() === "#FFFFFF" ? "#FFFFFF" : accentColor,
+                      color:
+                        canvasBg.toUpperCase() === "#FFFFFF" ? "#191919" : btnTextColor,
+                    }}
+                  >
+                    <span>
+                      {qIndex === questions.length - 1 ? t.submit : t.ok}
+                    </span>
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[12px] opacity-70">{t.pressEnter}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Powered By Bar */}
+            <div className="flex items-center justify-between px-6 py-3 text-[11.5px] opacity-70">
+              <span>
+                {t.poweredBy} <strong className="font-semibold">Formfield</strong>
+              </span>
+              <span className="text-[11px] opacity-75">
+                {qIndex + 1} {t.of} {questions.length}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex items-center justify-center p-4 overflow-auto">

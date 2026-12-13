@@ -633,6 +633,7 @@ function BuilderContent() {
 
             <CentralCanvas
               device={device}
+              onDeviceChange={setDevice}
               theme={form.theme}
               questions={form.questions}
               selection={selection}
