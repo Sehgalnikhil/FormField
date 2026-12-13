@@ -1,8 +1,6 @@
-# Formfield — Full-Stack Form Builder (Independent Educational Clone)
-
+# Formfield — Full-Stack Form Builder 
 Formfield is a full-stack, Typeform-inspired form builder and conversational respondent platform built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Framer Motion**, **dnd-kit**, **Python FastAPI**, and **SQLite**.
 
-> **Disclaimer:** Formfield is an independent educational clone created for technical evaluation. It uses Formfield branding and local demo data rather than official Typeform services or credentials.
 
 ---
 
