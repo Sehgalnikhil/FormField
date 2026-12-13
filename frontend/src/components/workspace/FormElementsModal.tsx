@@ -507,7 +507,7 @@ function FormElementsModalInner({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#29252B]/65 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#191919]/45 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Form elements"
@@ -517,11 +517,11 @@ function FormElementsModalInner({
     >
       <div
         ref={dialogRef}
-        className="flex w-full max-w-[856px] max-h-[88vh] flex-col overflow-hidden rounded-[14px] bg-white text-[#29252B] shadow-2xl"
+        className="flex w-full max-w-[890px] max-h-[88vh] flex-col overflow-hidden rounded-[22px] border border-[#EAE8F2] bg-white text-[#29252B] shadow-[0_32px_90px_rgba(25,25,25,0.22)]"
       >
         {/* Top Tab Bar */}
-        <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-[#EFEFEF] bg-[#FAFAFA] pr-3">
-          <div className="flex h-full items-stretch">
+        <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-[#EAE8F2] bg-[#FAFAFC] px-4">
+          <div className="flex h-full items-center gap-1.5">
             {(
               [
                 { id: "elements", label: "Add form elements" },
@@ -538,16 +538,22 @@ function FormElementsModalInner({
                     setTab(t.id);
                     setNotice(null);
                   }}
-                  className={`relative px-5 text-[12.5px] transition-colors ${
+                  className={`relative flex h-full items-center px-3.5 text-[13.5px] transition-colors ${
                     active
-                      ? "bg-white font-medium text-[#29252B]"
-                      : "text-[#66636A] hover:text-[#29252B]"
+                      ? "font-semibold text-[#6D28D9]"
+                      : "font-medium text-[#66636A] hover:text-[#29252B]"
                   }`}
                 >
+                  <span
+                    className={`rounded-[9px] px-3 py-1.5 transition-colors ${
+                      active ? "bg-[#F3EEFF]" : "hover:bg-[#F3F2F6]"
+                    }`}
+                  >
+                    {t.label}
+                  </span>
                   {active && (
-                    <span className="absolute left-0 right-0 top-0 h-[2px] bg-[#29252B]" />
+                    <span className="absolute bottom-0 left-3 right-3 h-[2.5px] rounded-full bg-[#6D28D9]" />
                   )}
-                  {t.label}
                 </button>
               );
             })}
@@ -555,7 +561,7 @@ function FormElementsModalInner({
 
           <div className="flex items-center gap-2">
             {busy && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3ECF8] px-2.5 py-1 text-[11px] font-medium text-[#5B21B6]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EEFF] px-3 py-1 text-[11.5px] font-semibold text-[#6D28D9]">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 {activePendingLabel ? `Adding ${activePendingLabel}…` : "Creating form…"}
               </span>
@@ -564,7 +570,7 @@ function FormElementsModalInner({
               type="button"
               onClick={() => !busy && onClose()}
               aria-label="Close modal"
-              className="rounded-[6px] p-1.5 text-[#66636A] hover:bg-[#EFEFEF] hover:text-[#29252B]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#EAE8F2] bg-white text-[#66636A] transition-colors hover:bg-[#F3F2F6] hover:text-[#29252B]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -586,24 +592,24 @@ function FormElementsModalInner({
 
         {/* TAB 1: Add form elements */}
         {tab === "elements" && (
-          <div className="flex flex-1 min-h-0 flex-col sm:flex-row overflow-y-auto p-5 gap-6">
+          <div className="flex flex-1 min-h-0 flex-col sm:flex-row overflow-y-auto p-6 gap-7">
             {/* Left Sidebar inside Elements tab */}
-            <div className="w-full sm:w-[205px] shrink-0 space-y-5">
+            <div className="w-full sm:w-[218px] shrink-0 space-y-5">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#888888]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#888888]" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search form elements"
                   aria-label="Search form elements"
-                  className="h-[32px] w-full rounded-[7px] border border-[#E5E5E5] bg-white pl-8 pr-2.5 text-[12.5px] placeholder:text-[#888888] focus:border-[#3B323F] focus:outline-none"
+                  className="h-[36px] w-full rounded-[10px] border border-[#E6E2F0] bg-[#FAF8FF] pl-9 pr-3 text-[13px] placeholder:text-[#888888] focus:border-[#6D28D9] focus:bg-white focus:outline-none transition-colors"
                   autoFocus
                 />
               </div>
 
               <div>
-                <p className="text-[11.5px] font-medium text-[#66636A] mb-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#66636A] mb-2 px-1">
                   Recommended
                 </p>
                 <button
@@ -612,9 +618,9 @@ function FormElementsModalInner({
                   onClick={() =>
                     onSelectElement({ label: "Welcome Screen", special: "welcome" })
                   }
-                  className="flex w-full items-center gap-2 rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7]"
+                  className="flex w-full items-center gap-2.5 rounded-[9px] border border-transparent px-2.5 py-2 text-[13px] font-medium text-[#29252B] hover:border-[#E6E2F0] hover:bg-[#FAF8FF] transition-all"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#F1F1F3] text-[#555555]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-[#F1F1F3] text-[#555555]">
                     <Lightbulb className="h-3.5 w-3.5" />
                   </span>
                   <span>Welcome Screen</span>
@@ -622,7 +628,7 @@ function FormElementsModalInner({
               </div>
 
               <div>
-                <p className="text-[11.5px] font-medium text-[#66636A] mb-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#66636A] mb-2 px-1">
                   Connect to apps
                 </p>
                 <div className="space-y-1">
@@ -641,15 +647,17 @@ function FormElementsModalInner({
                         ],
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7] disabled:opacity-60"
+                    className="flex w-full items-center justify-between rounded-[9px] border border-transparent px-2.5 py-2 text-[13px] font-medium text-[#29252B] hover:border-[#E6E2F0] hover:bg-[#FAF8FF] transition-all disabled:opacity-60"
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#FFF1EA] text-[10px] font-bold text-[#FF7A59]">
+                    <span className="flex items-center gap-2.5">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-[#FFF1EA] text-[10.5px] font-bold text-[#FF7A59]">
                         H
                       </span>
                       <span>HubSpot</span>
                     </span>
-                    <span className="text-[10px] text-[#888888]">Demo</span>
+                    <span className="rounded-full bg-[#F4F3F8] px-2 py-0.5 text-[10px] font-semibold text-[#66636A]">
+                      Demo
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -666,41 +674,43 @@ function FormElementsModalInner({
                         ],
                       })
                     }
-                    className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F5F5F7] disabled:opacity-60"
+                    className="flex w-full items-center justify-between rounded-[9px] border border-transparent px-2.5 py-2 text-[13px] font-medium text-[#29252B] hover:border-[#E6E2F0] hover:bg-[#FAF8FF] transition-all disabled:opacity-60"
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-[#EAF6FF] text-[10px] font-bold text-[#00A1E0]">
+                    <span className="flex items-center gap-2.5">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-[7px] bg-[#EAF6FF] text-[10.5px] font-bold text-[#00A1E0]">
                         S
                       </span>
                       <span>Salesforce</span>
                     </span>
-                    <span className="text-[10px] text-[#888888]">Demo</span>
+                    <span className="rounded-full bg-[#F4F3F8] px-2 py-0.5 text-[10px] font-semibold text-[#66636A]">
+                      Demo
+                    </span>
                   </button>
                   <Link
                     href="/workspace/integrations"
                     onClick={onClose}
-                    className="flex items-center gap-1.5 px-2 py-1 text-[12px] text-[#66636A] hover:text-[#29252B]"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-[12.5px] font-medium text-[#6D28D9] hover:text-[#5B21B6] transition-colors"
                   >
                     <span>Browse all apps</span>
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               </div>
             </div>
 
             {/* Right Multi-column Categorized Question Grid */}
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-5 content-start">
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6 content-start">
               {filteredByCategory.length === 0 ? (
-                <p className="col-span-full py-12 text-center text-[13px] text-[#66636A]">
+                <p className="col-span-full py-12 text-center text-[13.5px] text-[#66636A]">
                   No form elements match &ldquo;{search}&rdquo;.
                 </p>
               ) : (
                 filteredByCategory.map((cat) => (
                   <div key={cat.name}>
-                    <h3 className="mb-2 text-[12px] font-semibold text-[#29252B]">
+                    <h3 className="mb-2.5 px-2 text-[11.5px] font-semibold uppercase tracking-wider text-[#66636A]">
                       {cat.name}
                     </h3>
-                    <div className="space-y-0.5">
+                    <div className="space-y-1">
                       {cat.items.map((el) => {
                         const Icon = el.Icon;
                         return (
@@ -723,11 +733,11 @@ function FormElementsModalInner({
                                 special: el.special,
                               });
                             }}
-                            className="flex w-full items-center justify-between rounded-[7px] px-2 py-1.5 text-left text-[12.5px] text-[#29252B] transition-colors hover:bg-[#F5F5F7] disabled:opacity-60"
+                            className="group flex w-full items-center justify-between rounded-[10px] border border-transparent px-2 py-1.5 text-left text-[13px] font-medium text-[#29252B] transition-all hover:border-[#E6E2F0] hover:bg-[#FAF8FF] hover:shadow-[0_2px_8px_rgba(109,40,217,0.06)] disabled:opacity-60"
                           >
-                            <span className="flex items-center gap-2 min-w-0">
+                            <span className="flex items-center gap-2.5 min-w-0">
                               <span
-                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px]"
+                                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-transform group-hover:scale-105"
                                 style={{
                                   backgroundColor: cat.badgeBg,
                                   color: cat.badgeColor,
@@ -736,6 +746,9 @@ function FormElementsModalInner({
                                 <Icon className="h-3.5 w-3.5" />
                               </span>
                               <span className="truncate">{el.label}</span>
+                            </span>
+                            <span className="opacity-0 group-hover:opacity-100 text-[12px] font-semibold text-[#6D28D9] transition-opacity pl-1">
+                              +
                             </span>
                           </button>
                         );
