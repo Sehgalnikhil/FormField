@@ -1,7 +1,22 @@
 "use client";
 
 import React, { useState } from "react";
-import { Sparkles, PanelLeftClose, Send, Loader2, Mic } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowRight,
+  AtSign,
+  FileText,
+  FlaskConical,
+  Loader2,
+  Mic,
+  MoreHorizontal,
+  PanelLeftClose,
+  Plus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 
 interface CopilotEntry {
   id: string;
@@ -16,9 +31,19 @@ interface BuilderCopilotSidebarProps {
 }
 
 const QUICK_COMMANDS = [
-  "Make all questions required",
-  "Add a Net Promoter Score question at the end",
-  "Expand this form to 8 questions",
+  {
+    label: "Make all questions required",
+    icon: <Zap className="h-4 w-4 text-[#7C3AED]" />,
+  },
+  {
+    label: "Add an NPS question at the end",
+    command: "Add a Net Promoter Score question at the end",
+    icon: <FileText className="h-4 w-4 text-[#7C3AED]" />,
+  },
+  {
+    label: "Expand this form to 8 questions",
+    icon: <FlaskConical className="h-4 w-4 text-[#7C3AED]" />,
+  },
 ];
 
 export function BuilderCopilotSidebar({
@@ -26,6 +51,7 @@ export function BuilderCopilotSidebar({
   onCollapse,
   onRunCommand,
 }: BuilderCopilotSidebarProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [entries, setEntries] = useState<CopilotEntry[]>([]);
@@ -61,70 +87,126 @@ export function BuilderCopilotSidebar({
   return (
     <aside
       aria-label="Formfield AI Copilot"
-      className="hidden xl:flex flex-col justify-between w-[256px] shrink-0 h-full rounded-[12px] border border-[#E6DAF5] bg-white overflow-hidden"
+      className="relative hidden xl:flex flex-col justify-between w-[276px] shrink-0 h-full rounded-[14px] border border-[#EAE8F2] bg-white overflow-hidden"
     >
+      {/* Soft Lavender Ambient Wave Background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] overflow-hidden"
+      >
+        <div className="absolute -bottom-12 -left-10 h-60 w-60 rounded-full bg-[#EFE7FF]/70 blur-3xl" />
+        <div className="absolute bottom-16 -right-10 h-52 w-52 rounded-full bg-[#F5EBFF]/75 blur-3xl" />
+      </div>
+
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#F2ECF9]">
+      <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-[#F1EFF7] bg-white/90 backdrop-blur-xs">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-[#8F43EE]" />
-          <span className="text-[13.5px] font-medium text-[#29252B]">
+          <Sparkles className="h-4 w-4 text-[#7C3AED]" />
+          <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#191919]">
             Formfield AI
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-label="Collapse Formfield AI"
-          className="rounded-[6px] p-1 text-[#666666] hover:bg-[#F5F5F7] hover:text-[#29252B]"
-        >
-          <PanelLeftClose className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      {/* Quick Prompts & Live Feed */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
-        <p className="text-[12px] leading-[1.45] text-[#666666]">
-          Ask Formfield AI to edit this form live — add questions, rewrite
-          copy, or adjust settings.
-        </p>
-
-        <div className="space-y-2 pt-1">
-          {QUICK_COMMANDS.map((cmd) => (
+        <div className="flex items-center gap-1">
+          {entries.length > 0 && (
             <button
-              key={cmd}
               type="button"
-              disabled={busy}
-              onClick={() => void execute(cmd)}
-              className="w-full rounded-[9px] border border-[#E5E5E5] bg-white px-3 py-2 text-left text-[12px] text-[#29252B] hover:border-[#CBB4EA] hover:bg-[#FAF6FE] transition-colors disabled:opacity-50"
+              onClick={() => setEntries([])}
+              title="Reset chat"
+              aria-label="Reset copilot chat"
+              className="rounded-md p-1 text-[#666666] hover:bg-[#F5F5F7] hover:text-[#191919]"
             >
-              {cmd}
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
-          ))}
+          )}
+          <button
+            type="button"
+            onClick={() => void execute("Make all questions required")}
+            aria-label="More AI actions"
+            className="rounded-md p-1 text-[#666666] hover:bg-[#F5F5F7] hover:text-[#191919]"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onCollapse}
+            aria-label="Collapse Formfield AI"
+            className="rounded-md p-1 text-[#666666] hover:bg-[#F5F5F7] hover:text-[#191919]"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
         </div>
-
-        {entries.length > 0 && (
-          <div className="pt-2 space-y-2">
-            {entries.map((m) => (
-              <div
-                key={m.id}
-                className={`rounded-[9px] px-2.5 py-2 text-[12px] leading-snug ${
-                  m.role === "user"
-                    ? "bg-[#F4F4F5] text-[#29252B]"
-                    : "bg-[#F5EDFC] border border-[#EADAF8] text-[#29252B]"
-                }`}
-              >
-                {m.text}
-              </div>
-            ))}
-            {busy && (
-              <div className="inline-flex items-center gap-1.5 rounded-[9px] bg-[#F5EDFC] px-2.5 py-1.5 text-[11.5px] text-[#5B21B6]">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                <span>Applying edit...</span>
-              </div>
-            )}
-          </div>
-        )}
       </div>
+
+      {/* Empty Hero OR Live Feed */}
+      {entries.length === 0 ? (
+        <div className="relative z-10 flex-1 overflow-y-auto flex flex-col items-center justify-center px-4 py-4 text-center">
+          <motion.div
+            aria-hidden="true"
+            animate={
+              prefersReducedMotion ? undefined : { scale: [1, 1.035, 1] }
+            }
+            transition={{ repeat: Infinity, duration: 4.5, ease: "easeInOut" }}
+            className="relative flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full shadow-[0_14px_34px_rgba(124,58,237,0.22)]"
+            style={{
+              background:
+                "radial-gradient(circle at 46% 42%, #7C3AED 0%, #A855F7 32%, #E9D5FF 68%, #FFFFFF 100%)",
+            }}
+          >
+            <span className="absolute inset-[5px] rounded-full border border-white/55" />
+          </motion.div>
+
+          <h2 className="mt-4 text-[19px] font-bold tracking-[-0.025em] leading-[1.2] text-[#191919]">
+            Build forms faster
+            <br />
+            with Formfield AI
+          </h2>
+          <p className="mt-2 max-w-[225px] text-[12px] leading-[1.45] text-[#6B6670]">
+            Ask Formfield AI to edit this form live — add questions, rewrite
+            copy, or adjust settings.
+          </p>
+
+          <div className="mt-4 w-full space-y-2">
+            {QUICK_COMMANDS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={busy}
+                onClick={() => void execute(item.command || item.label)}
+                className="group flex w-full items-center justify-between gap-2 rounded-[11px] border border-[#EAE8F2] bg-white/95 px-3 py-2.5 text-left shadow-[0_1px_3px_rgba(25,25,25,0.03)] transition-all hover:border-[#CFC4EE] hover:shadow-[0_4px_12px_rgba(124,58,237,0.08)] disabled:opacity-50"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate text-[12px] font-medium text-[#191919]">
+                    {item.label}
+                  </span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B6670] transition-transform group-hover:translate-x-0.5 group-hover:text-[#191919]" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="relative z-10 flex-1 overflow-y-auto p-3.5 space-y-2.5">
+          {entries.map((m) => (
+            <div
+              key={m.id}
+              className={`rounded-[10px] px-3 py-2 text-[12px] leading-snug ${
+                m.role === "user"
+                  ? "bg-[#F4F4F5] text-[#191919]"
+                  : "bg-[#F5EDFC] border border-[#EADAF8] text-[#191919]"
+              }`}
+            >
+              {m.text}
+            </div>
+          ))}
+          {busy && (
+            <div className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#F5EDFC] border border-[#EADAF8] px-3 py-2 text-[11.5px] text-[#5B21B6]">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              <span>Applying edit...</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bottom Composer */}
       <form
@@ -135,9 +217,9 @@ export function BuilderCopilotSidebar({
           setInput("");
           void execute(val);
         }}
-        className="p-2.5 border-t border-[#F2ECF9]"
+        className="relative z-10 p-3 pt-1.5"
       >
-        <div className="rounded-[10px] border border-[#E2D4F4] bg-white p-2 focus-within:border-[#8F43EE] focus-within:ring-2 focus-within:ring-[#F4EDFC]">
+        <div className="rounded-[14px] border border-[#E6E2F0] bg-white p-3 shadow-[0_2px_10px_rgba(25,25,25,0.04)] focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/15">
           <textarea
             rows={2}
             value={input}
@@ -151,20 +233,33 @@ export function BuilderCopilotSidebar({
                 void execute(val);
               }
             }}
-            placeholder="Ask Formfield AI"
-            className="w-full resize-none bg-transparent text-[12.5px] text-[#29252B] placeholder:text-[#8E8A94] focus:outline-none"
+            placeholder="Ask Formfield AI anything..."
+            className="w-full resize-none bg-transparent text-[12.5px] text-[#191919] placeholder:text-[#8E8A96] focus:outline-none"
           />
-          <div className="mt-1 flex items-center justify-between">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded text-[#888888]">
-              <Mic className="h-3.5 w-3.5" />
-            </span>
+          <div className="mt-2 flex items-center justify-between text-[#55525B]">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setInput("Expand this form to 8 questions")}
+                aria-label="Insert sample prompt"
+                className="rounded-md p-1 hover:bg-black/5 hover:text-[#191919]"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+              <span className="inline-flex rounded-md p-1 text-[#6B6670]">
+                <Mic className="h-4 w-4" />
+              </span>
+              <span className="inline-flex rounded-md p-1 text-[#6B6670]">
+                <AtSign className="h-4 w-4" />
+              </span>
+            </div>
             <button
               type="submit"
               disabled={!input.trim() || busy}
               aria-label="Send copilot command"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#3B323F] text-white disabled:bg-[#E5E5E5] disabled:text-[#999999]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#7C3AED] text-white shadow-xs transition-all hover:bg-[#6D28D9] active:scale-[0.97] disabled:opacity-45"
             >
-              <Send className="h-3 w-3" />
+              <Send className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
