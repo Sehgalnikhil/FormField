@@ -270,6 +270,29 @@ class LibSQLConnection:
             lastrowid=int(last_id) if last_id is not None else None,
         )
 
+    def executemany(self, sql: str, seq_of_params: Sequence[Sequence[Any]]) -> LibSQLCursor:
+        items = list(seq_of_params)
+        if not items:
+            return LibSQLCursor(columns=[], rows=[], rowcount=0)
+        reqs = self._ensure_pragmas_prefix() + [
+            {
+                "type": "execute",
+                "stmt": {
+                    "sql": sql,
+                    "args": [_encode_arg(p) for p in params],
+                },
+            }
+            for params in items
+        ]
+        data = self._post_pipeline(reqs)
+        total_affected = 0
+        for item in data.get("results", []):
+            res = (item.get("response") or {}).get("result") or {}
+            affected = res.get("affected_row_count", 0)
+            if isinstance(affected, int) and affected > 0:
+                total_affected += affected
+        return LibSQLCursor(columns=[], rows=[], rowcount=total_affected)
+
     def executescript(self, script: str) -> None:
         stmts = _split_sql_statements(script)
         if not stmts:
