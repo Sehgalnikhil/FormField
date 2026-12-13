@@ -2,6 +2,7 @@
 import { LandingDialog } from "./LandingDialog";
 
 import React, { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { X, Search } from "lucide-react";
 
 const ROW_1 = [
@@ -54,6 +55,7 @@ function IntegrationPill({ name }: { name: string }) {
 export function IntegrationsMarqueeSection() {
   const [modalOpen, setModalOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const reduced = useReducedMotion();
 
   const filtered = ALL_INTEGRATIONS.filter(
     (item) =>
@@ -63,7 +65,13 @@ export function IntegrationsMarqueeSection() {
 
   return (
     <section id="integrations" className="ff-integrations">
-      <div className="ff-integrations-panel ff-container">
+      <motion.div
+        className="ff-integrations-panel ff-container"
+        initial={reduced ? false : { opacity: 0, y: 24, scale: 0.985 }}
+        whileInView={{ opacity: 1, y: 0, scale: 1 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div className="px-6 text-center">
           <h2 className="ff-integrations-heading">
             Integrate with your tech stack
@@ -94,7 +102,7 @@ export function IntegrationsMarqueeSection() {
             View integrations
           </button>
         </div>
-      </div>
+      </motion.div>
 
       {/* Integrations Directory Modal */}
       {modalOpen && (

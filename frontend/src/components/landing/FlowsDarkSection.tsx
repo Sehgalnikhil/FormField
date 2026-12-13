@@ -1,3 +1,7 @@
+"use client";
+
+import { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { UserPlus, ListFilter, Mail, Lightbulb, Video, BadgeCheck } from "lucide-react";
 import { ProductSection } from "./ProductSection";
 
@@ -38,14 +42,61 @@ const RESEARCH_FEATURES = [
 ];
 
 export function FlowsDarkSection() {
-  return <>
-    <section className="ff-flow-intro"><h2>When the form ends,<br/>the flow begins...</h2></section>
-    <ProductSection id="growth-flow" eyebrow="Growth Flow" title="Be proactive with customer data"
-      description="Follow a new lead from their first signup to a personalized message. This Growth Flow demo shows how enrichment, segments and follow-ups fit together."
-      href="/workspace/contacts" action="Explore Growth Flow" film="growth" features={GROWTH_FEATURES}/>
-    <div className="ff-light-streak" aria-hidden="true"/>
-    <ProductSection id="research-flow" eyebrow="Research Flow" title="Run fast research, moderated by AI"
-      description="Explore a simulated study from interview to final report. Research Flow brings participant responses, sentiment and question analysis together in one place."
-      href="/workspace" action="Explore Research Flow" film="research" features={RESEARCH_FEATURES}/>
-  </>;
+  const introRef = useRef<HTMLElement>(null);
+  const streakRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+
+  const { scrollYProgress: introProgress } = useScroll({
+    target: introRef,
+    offset: ["start end", "end start"],
+  });
+  const introY = useTransform(introProgress, [0, 1], [18, -18]);
+
+  const { scrollYProgress: streakProgress } = useScroll({
+    target: streakRef,
+    offset: ["start end", "end start"],
+  });
+  const streakOpacity = useTransform(streakProgress, [0, 0.5, 1], [0.45, 1, 0.55]);
+
+  return (
+    <>
+      <section ref={introRef} className="ff-flow-intro">
+        <motion.h2
+          initial={reduced ? false : { opacity: 0, y: 22 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.4 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          style={reduced ? undefined : { y: introY }}
+        >
+          When the form ends,<br />the flow begins...
+        </motion.h2>
+      </section>
+      <ProductSection
+        id="growth-flow"
+        eyebrow="Growth Flow"
+        title="Be proactive with customer data"
+        description="Follow a new lead from their first signup to a personalized message. This Growth Flow demo shows how enrichment, segments and follow-ups fit together."
+        href="/workspace/contacts"
+        action="Explore Growth Flow"
+        film="growth"
+        features={GROWTH_FEATURES}
+      />
+      <div ref={streakRef} className="ff-light-streak" aria-hidden="true">
+        <motion.div
+          className="ff-light-streak-glow"
+          style={reduced ? undefined : { opacity: streakOpacity }}
+        />
+      </div>
+      <ProductSection
+        id="research-flow"
+        eyebrow="Research Flow"
+        title="Run fast research, moderated by AI"
+        description="Explore a simulated study from interview to final report. Research Flow brings participant responses, sentiment and question analysis together in one place."
+        href="/workspace"
+        action="Explore Research Flow"
+        film="research"
+        features={RESEARCH_FEATURES}
+      />
+    </>
+  );
 }

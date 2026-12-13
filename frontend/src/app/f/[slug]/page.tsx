@@ -22,6 +22,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { api, FormRecord } from "@/lib/api";
+import { ContactSalesFlow } from "@/components/respondent/ContactSalesFlow";
 
 const QUESTION_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -531,6 +532,10 @@ function PublicFormContent() {
         </Link>
       </div>
     );
+  }
+
+  if (form.slug === "contact-sales") {
+    return <ContactSalesFlow form={form} />;
   }
 
   const progress = questions.length

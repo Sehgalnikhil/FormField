@@ -43,6 +43,7 @@ html.dark .bg-\[\#EBEBEB\],
 html.dark .bg-\[\#F3F3F5\],
 html.dark .bg-\[\#F3F3F3\],
 html.dark .bg-\[\#F3F2F5\],
+html.dark .bg-\[\#F4F4F5\],
 html.dark .bg-\[\#F5F5F7\],
 html.dark .bg-\[\#EFEFEF\] {
   background-color: #2e2734 !important;
@@ -70,14 +71,17 @@ html.dark .text-\[\#556B68\] {
 /* Lavender / AI Accents in Dark Mode */
 html.dark .bg-\[\#F3EAFB\],
 html.dark .bg-\[\#F4EDFC\],
-html.dark .bg-\[\#F5EEFD\] {
+html.dark .bg-\[\#F5EEFD\],
+html.dark .bg-\[\#F5EDFC\] {
   background-color: #2c203d !important;
 }
 
 html.dark .border-\[\#E6DAF5\],
 html.dark .border-\[\#F2ECF9\],
 html.dark .border-\[\#E7D8FA\],
-html.dark .border-\[\#DFD8EA\] {
+html.dark .border-\[\#DFD8EA\],
+html.dark .border-\[\#EADAF8\],
+html.dark .border-\[\#D8B4FE\] {
   border-color: #3f3154 !important;
 }
 
@@ -112,7 +116,9 @@ html.dark .border-\[\#EFEFF1\],
 html.dark .border-\[\#E5E5E7\],
 html.dark .border-\[\#ECECEC\],
 html.dark .border-\[\#E2E1E6\],
-html.dark .border-\[\#DCDCE0\] {
+html.dark .border-\[\#DCDCE0\],
+html.dark .border-\[\#F0F0F0\],
+html.dark .border-\[\#E8E8EC\] {
   border-color: #342c3b !important;
 }
 
@@ -122,8 +128,18 @@ html.dark .hover\:bg-\[\#F8F8F8\]:hover,
 html.dark .hover\:bg-\[\#F3F3F3\]:hover,
 html.dark .hover\:bg-\[\#F5F5F7\]:hover,
 html.dark .hover\:bg-\[\#EFEFEF\]:hover,
-html.dark .hover\:bg-\[\#EBEBEB\]:hover {
+html.dark .hover\:bg-\[\#EBEBEB\]:hover,
+html.dark .hover\:bg-\[\#FAFAFA\]:hover,
+html.dark .hover\:bg-\[\#FAF9FB\]:hover,
+html.dark .hover\:bg-\[\#FAF8FD\]:hover,
+html.dark .hover\:bg-\[\#FBF8FE\]:hover,
+html.dark .hover\:bg-black\/5:hover,
+html.dark .hover\:bg-white:hover {
   background-color: #352d3c !important;
+}
+
+html.dark .focus\:bg-white:focus {
+  background-color: #251e2c !important;
 }
 
 /* Inputs & Selects */

@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Menu, X, PanelsTopLeft, LayoutGrid, Wrench } from "lucide-react";
+import { ChevronDown, Menu, X, PanelsTopLeft, LayoutGrid, Wrench, Sparkles } from "lucide-react";
 import { FormfieldLogo } from "./FormfieldLogo";
 
 const PLATFORM_ITEMS = [
   { label: "Platform overview", desc: "What is Formfield?", href: "/workspace" },
   { label: "Formfield AI", desc: "Explore form generation", href: "/workspace" },
+  { label: "Formfield MCP", desc: "Use Formfield from your AI tools", badge: "NEW", href: "/mcp" },
   { label: "Form templates", desc: "Start with a ready-made form", badge: "NEW", href: "/workspace" },
   { label: "Growth Flow", desc: "Automated workflows for GTM teams", badge: "NEW", href: "/workspace/contacts" },
   { label: "Research Flow", desc: "AI-moderated research studies", badge: "NEW", href: "/workspace" },
@@ -116,7 +117,7 @@ export function Header() {
     return () => { window.removeEventListener("scroll", scroll); document.removeEventListener("pointerdown", outside); breakpoint.removeEventListener("change", close); };
   }, []);
   return <>
-    {announcement && <div className="ff-announcement"><div>Explore forms, automated workflows, and research studies in your Formfield workspace. <Link href="/workspace">Try it now</Link></div><button aria-label="Dismiss announcement" onClick={()=>setAnnouncement(false)}><X size={20}/></button></div>}
+    {announcement && <div className="ff-announcement"><div>Explore forms, automated workflows, and Formfield MCP in your workspace. <Link href="/mcp">Try Formfield MCP</Link></div><button aria-label="Dismiss announcement" onClick={()=>setAnnouncement(false)}><X size={20}/></button></div>}
     <header ref={header} className={'ff-header'+(scrolled?' scrolled':'')+(mobile?' mobile-open':'')}
       onMouseLeave={()=>{if(!mobile)setMenu(null);}}
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}}
@@ -136,11 +137,16 @@ export function Header() {
               }}>{name}<ChevronDown size={16}/></button>
             {menu===name && <MenuPanel name={name}/>}
           </div>)}
-          <Link href="#pricing" onMouseEnter={()=>setMenu(null)}>Pricing</Link>
-          <div className="ff-mobile-actions"><Link href="/workspace">Contact sales demo</Link><Link href="/signup">Log in</Link></div>
+          <Link href="/#pricing" onMouseEnter={()=>setMenu(null)}>Pricing</Link>
+          <Link href="/mcp" className="ff-nav-mcp" onMouseEnter={()=>setMenu(null)}>
+            <Sparkles size={14} className="text-[#eccffa]" />
+            <span>MCP</span>
+            <small className="ff-new">New</small>
+          </Link>
+          <div className="ff-mobile-actions"><Link href="/f/contact-sales">Contact sales</Link><Link href="/signup">Log in</Link></div>
         </nav>
         <div className="ff-nav-actions" onMouseEnter={()=>{if(!mobile)setMenu(null);}}>
-          <Link href="/signup" className="ff-login">Log in</Link><Link href="/workspace" className="ff-button outline sales">Contact sales</Link>
+          <Link href="/signup" className="ff-login">Log in</Link><Link href="/f/contact-sales" className="ff-button outline sales">Contact sales</Link>
           <Link href="/signup" className="ff-button">Sign up</Link>
           <button aria-label={mobile?"Close navigation":"Open navigation"} aria-expanded={mobile} onClick={()=>{setMobile(!mobile);setMenu(null);}} className="ff-menu-toggle" ref={toggle}>{mobile?<X/>:<Menu/>}</button>
         </div>

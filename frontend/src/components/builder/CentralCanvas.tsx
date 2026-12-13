@@ -27,11 +27,11 @@ interface CentralCanvasProps {
 }
 
 const COUNTRY_CODES = [
-  { code: "+1", label: "US +1" },
-  { code: "+44", label: "UK +44" },
-  { code: "+91", label: "IN +91" },
-  { code: "+61", label: "AU +61" },
-  { code: "+1-CA", label: "CA +1" },
+  { code: "+1", label: "🇺🇸 +1" },
+  { code: "+44", label: "🇬🇧 +44" },
+  { code: "+91", label: "🇮🇳 +91" },
+  { code: "+61", label: "🇦🇺 +61" },
+  { code: "+1-CA", label: "🇨🇦 +1" },
 ];
 
 export function CentralCanvas({

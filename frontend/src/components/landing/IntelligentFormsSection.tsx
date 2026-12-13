@@ -1,3 +1,5 @@
+"use client";
+
 import { TrendingUp, Video, BarChart3 } from "lucide-react";
 import { ProductSection } from "./ProductSection";
 

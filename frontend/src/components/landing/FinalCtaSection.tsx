@@ -1,8 +1,9 @@
 "use client";
 import { LandingDialog } from "./LandingDialog";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ShowcaseVideo } from "./ShowcaseVideo";
 import { X, Check } from "lucide-react";
 
@@ -29,15 +30,26 @@ const PLANS = [
 
 export function FinalCtaSection() {
   const [plansOpen, setPlansOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
 
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end end"],
+  });
+  const copyY = useTransform(scrollYProgress, [0, 1], [24, 0]);
+  const copyOpacity = useTransform(scrollYProgress, [0, 0.65, 1], [0.25, 1, 1]);
 
   return (
-    <section id="pricing" className="ff-closing">
-      <div className="ff-closing-film" aria-hidden="true"><ShowcaseVideo name="closing" label="Atmospheric light"/></div>
-      <div className="ff-closing-copy"><h2 className="ff-display">AI forms and automation.<br/>All in Formfield.</h2>
+    <section ref={sectionRef} id="pricing" className="ff-closing">
+      <div className="ff-closing-film" aria-hidden="true"><ShowcaseVideo name="closing" label="Atmospheric light" showSoundToggle={false}/></div>
+      <motion.div
+        className="ff-closing-copy"
+        style={reduced ? undefined : { y: copyY, opacity: copyOpacity }}
+      ><h2 className="ff-display">AI forms and automation.<br/>All in Formfield.</h2>
         <Link href="/workspace" className="ff-button">Get started—it’s free</Link>
         <button className="ff-plans" onClick={()=>setPlansOpen(true)}>Compare demo plans</button>
-      </div>
+      </motion.div>
       {plansOpen && (
         <LandingDialog label="plans-modal-title" dismiss={()=>setPlansOpen(false)}>
           <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 sm:p-8 text-[#2A222B] shadow-2xl">

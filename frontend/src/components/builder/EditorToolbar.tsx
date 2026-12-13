@@ -12,6 +12,7 @@ import {
   Settings,
   Users,
   PanelRight,
+  Undo2,
 } from "lucide-react";
 import { QuestionType } from "@/lib/api";
 import { AddContentMenu } from "./AddContentMenu";
@@ -21,6 +22,9 @@ interface EditorToolbarProps {
   device: "desktop" | "mobile";
   onDeviceChange: (device: "desktop" | "mobile") => void;
   rightSidebarOpen: boolean;
+  contactsSynced?: boolean;
+  canUndo?: boolean;
+  onUndo?: () => void;
   onToggleRightSidebar: () => void;
   onAddQuestion: (type: QuestionType) => void;
   onOpenAddModal?: () => void;
@@ -35,6 +39,9 @@ export function EditorToolbar({
   device,
   onDeviceChange,
   rightSidebarOpen,
+  contactsSynced = false,
+  canUndo = false,
+  onUndo,
   onToggleRightSidebar,
   onAddQuestion,
   onOpenAddModal,
@@ -84,27 +91,46 @@ export function EditorToolbar({
           <span>Design</span>
         </button>
 
+        {onUndo && (
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={onUndo}
+            title="Undo last edit (Cmd/Ctrl + Z)"
+            aria-label="Undo"
+            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] text-[#666666] hover:bg-[#EBEBEB] hover:text-[#29252B] disabled:opacity-35 transition-colors"
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+
         <span className="mx-1 h-4 w-px bg-[#E5E5E5]" />
 
-        <button
-          type="button"
-          onClick={() =>
-            onDeviceChange(device === "desktop" ? "mobile" : "desktop")
-          }
-          title={
-            device === "desktop"
-              ? "Switch to mobile preview"
-              : "Switch to desktop preview"
-          }
-          aria-label="Toggle device preview"
-          className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B] transition-colors"
-        >
-          {device === "desktop" ? (
-            <Monitor className="h-4 w-4" />
-          ) : (
-            <Smartphone className="h-4 w-4 text-[#8F43EE]" />
-          )}
-        </button>
+        <div className="relative group/dev">
+          <button
+            type="button"
+            onClick={() =>
+              onDeviceChange(device === "desktop" ? "mobile" : "desktop")
+            }
+            aria-label={
+              device === "desktop" ? "Switch to mobile view" : "Switch to desktop view"
+            }
+            className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] transition-colors ${
+              device === "mobile"
+                ? "bg-[#EBEBEB] text-[#29252B]"
+                : "text-[#666666] hover:bg-[#EBEBEB] hover:text-[#29252B]"
+            }`}
+          >
+            {device === "desktop" ? (
+              <Smartphone className="h-4 w-4" />
+            ) : (
+              <Monitor className="h-4 w-4" />
+            )}
+          </button>
+          <span className="pointer-events-none absolute left-1/2 top-[38px] z-30 -translate-x-1/2 whitespace-nowrap rounded-[6px] bg-[#3C323F] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover/dev:opacity-100">
+            {device === "desktop" ? "Mobile view" : "Desktop view"}
+          </span>
+        </div>
 
         <button
           type="button"
@@ -160,7 +186,10 @@ export function EditorToolbar({
             className="hidden sm:inline-flex h-[30px] items-center gap-1.5 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 text-[12px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
           >
             <Users className="h-3.5 w-3.5 text-[#666666]" />
-            <span>Sync to contacts</span>
+            <span>{contactsSynced ? "Contacts synced" : "Sync to contacts"}</span>
+            {contactsSynced && (
+              <span className="h-1.5 w-1.5 rounded-full bg-[#1F7A70]" />
+            )}
           </button>
           <SyncToContactsPopover
             open={syncOpen}

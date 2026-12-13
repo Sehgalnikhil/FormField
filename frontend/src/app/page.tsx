@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import React from "react";
 import { LightTransition } from "@/components/landing/LightTransition";
 import { Header } from "@/components/landing/Header";
+import { ScrollProgressBar } from "@/components/landing/ScrollProgressBar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { IntelligentFormsSection } from "@/components/landing/IntelligentFormsSection";
 import { FlowsDarkSection } from "@/components/landing/FlowsDarkSection";
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: "Formfield | Forms and automated work
 export default function LandingPage() {
   return (
     <div className="ff-home">
+      <ScrollProgressBar />
       <Header />
       <main className="flex-1">
         <HeroSection />

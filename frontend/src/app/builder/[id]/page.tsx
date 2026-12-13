@@ -19,6 +19,7 @@ import {
   Send,
   Sparkles,
   ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 import {
   api,
@@ -110,6 +111,9 @@ function BuilderContent() {
   const [logicModalOpen, setLogicModalOpen] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [publishCopied, setPublishCopied] = useState(false);
+  const [copilotPrompt, setCopilotPrompt] = useState("");
+  const [canUndo, setCanUndo] = useState(false);
+  const pastFormsRef = useRef<FormRecord[]>([]);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -143,7 +147,11 @@ function BuilderContent() {
     };
   }, [formId]);
 
-  const scheduleAutosave = (nextForm: FormRecord) => {
+  const scheduleAutosave = (nextForm: FormRecord, skipHistory = false) => {
+    if (!skipHistory && latestFormRef.current) {
+      pastFormsRef.current = [...pastFormsRef.current.slice(-29), latestFormRef.current];
+      setCanUndo(true);
+    }
     setForm(nextForm);
     latestFormRef.current = nextForm;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
@@ -166,6 +174,14 @@ function BuilderContent() {
         setSaving(false);
       }
     }, 450);
+  };
+
+  const handleUndo = () => {
+    if (pastFormsRef.current.length === 0) return;
+    const prev = pastFormsRef.current[pastFormsRef.current.length - 1];
+    pastFormsRef.current = pastFormsRef.current.slice(0, -1);
+    setCanUndo(pastFormsRef.current.length > 0);
+    scheduleAutosave(prev, true);
   };
 
   if (loading) {
@@ -422,6 +438,7 @@ function BuilderContent() {
     <div className="h-screen w-full overflow-hidden flex flex-col bg-white text-[#29252B]">
       {/* Top 50px Header */}
       <BuilderHeader
+        formId={form.id}
         title={form.title}
         onTitleChange={(title) => scheduleAutosave({ ...form, title })}
         activeTab={activeTopTab}
@@ -480,7 +497,17 @@ function BuilderContent() {
               device={device}
               onDeviceChange={setDevice}
               rightSidebarOpen={rightSidebarOpen}
+              contactsSynced={form.questions.some(
+                (q) =>
+                  q.type === "email" ||
+                  Boolean(q.contactProperty) ||
+                  (q.children || []).some(
+                    (c) => c.type === "email" || Boolean(c.contactProperty)
+                  )
+              )}
               onToggleRightSidebar={() => setRightSidebarOpen((o) => !o)}
+              canUndo={canUndo}
+              onUndo={handleUndo}
               onAddQuestion={handleAddQuestion}
               onOpenAddModal={() => setElementsModalOpen(true)}
               onOpenDesign={() => setDesignOpen(true)}
@@ -793,6 +820,24 @@ function BuilderContent() {
               </div>
             </div>
 
+            <div className="border-t border-[#EFEFEF] pt-4">
+              <label className="block text-[12px] font-medium text-[#666666] mb-1">
+                Webhook URL (Live HTTP POST on submit)
+              </label>
+              <p className="text-[11.5px] text-[#888888] mb-2">
+                Dispatches a JSON payload with formId, responseId, and answers whenever a respondent submits.
+              </p>
+              <input
+                type="url"
+                value={form.theme.webhookUrl || ""}
+                onChange={(e) =>
+                  handleUpdateTheme({ webhookUrl: e.target.value })
+                }
+                placeholder="https://your-endpoint.example.com/webhook"
+                className="w-full rounded-[8px] border border-[#E5E5E5] bg-white px-3 py-2 text-[12.5px] focus:border-[#3C323F] focus:outline-none"
+              />
+            </div>
+
             <div>
               <label className="block text-[12px] font-medium text-[#666666] mb-1.5">
                 Embed Snippet
@@ -838,53 +883,78 @@ function BuilderContent() {
           aria-label="Form preview"
         >
           <div className="flex items-center justify-between text-white pb-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[#241E26]/90 px-3 py-1.5 shadow-xl backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => setDevice("desktop")}
-                className={`rounded-md p-1.5 ${
-                  device === "desktop" ? "bg-white/20" : "hover:bg-white/10"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                  device === "desktop" ? "bg-white text-[#29252B]" : "text-white/80 hover:bg-white/10"
                 }`}
                 aria-label="Desktop preview"
               >
-                <Monitor className="h-4 w-4" />
+                <Monitor className="h-3.5 w-3.5" />
+                <span>Desktop</span>
               </button>
               <button
                 type="button"
                 onClick={() => setDevice("mobile")}
-                className={`rounded-md p-1.5 ${
-                  device === "mobile" ? "bg-white/20" : "hover:bg-white/10"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                  device === "mobile" ? "bg-white text-[#29252B]" : "text-white/80 hover:bg-white/10"
                 }`}
                 aria-label="Mobile preview"
               >
-                <Smartphone className="h-4 w-4" />
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Mobile</span>
               </button>
-              <span className="ml-2 text-[12.5px] text-white/80">
-                Interactive Preview ({formLang})
-              </span>
+              <span className="h-4 w-px bg-white/20" />
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewAnswers({});
+                  setPreviewError(null);
+                  setPreviewStep(welcome.enabled ? -1 : 0);
+                }}
+                aria-label="Restart preview"
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] text-white/80 hover:bg-white/10 transition-colors"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Restart</span>
+              </button>
             </div>
             <button
               type="button"
               onClick={() => setPreviewOpen(false)}
               aria-label="Close preview"
-              className="rounded-md p-1.5 hover:bg-white/10"
+              className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="flex-1 flex items-center justify-center overflow-auto">
+          <div className="flex-1 flex items-center justify-center overflow-hidden p-4">
             <div
               style={{
                 backgroundColor: form.theme.background || "#FFFFFF",
                 color: form.theme.textColor || "#29252B",
               }}
-              className={`rounded-[12px] p-8 flex flex-col justify-center shadow-2xl transition-all ${
+              className={`relative flex flex-col justify-center transition-all duration-200 ${
                 device === "mobile"
-                  ? "w-[360px] h-[640px]"
-                  : "w-full max-w-[820px] min-h-[480px]"
+                  ? "w-[344px] h-[min(700px,82vh)] rounded-[42px] border-[6px] border-[#29252B] px-6 py-10 shadow-[0_24px_70px_rgba(0,0,0,0.45)] overflow-y-auto"
+                  : "w-full max-w-[1040px] h-full rounded-[16px] p-10 shadow-2xl overflow-y-auto"
               }`}
             >
+              {device === "mobile" && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 h-[18px] w-[88px] rounded-full bg-[#29252B]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 h-[4px] w-[108px] rounded-full bg-current/20"
+                  />
+                </>
+              )}
               {previewStep === -1 ? (
                 <div className="space-y-4 text-center">
                   <h2 className="text-[28px] font-normal">{welcome.title}</h2>
@@ -1390,8 +1460,66 @@ function BuilderContent() {
               </button>
             </div>
             <p className="mt-2 text-[12.5px] text-[#666666]">
-              Quickly append a sample question to this form:
+              Edit this form live with natural-language commands (with Undo support):
             </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cmd = copilotPrompt.trim().toLowerCase();
+                if (!cmd) return;
+                if (cmd.includes("dark")) {
+                  handleUpdateTheme({
+                    background: "#2A222B",
+                    textColor: "#FAF9FB",
+                    accentColor: "#9B51E0",
+                    buttonTextColor: "#FAF9FB",
+                  });
+                } else if (cmd.includes("required")) {
+                  scheduleAutosave({
+                    ...form,
+                    questions: form.questions.map((q) => ({ ...q, required: true })),
+                  });
+                } else if (cmd.includes("contact")) {
+                  const qs = buildQuestionsFromElement({
+                    label: "Contact Info",
+                    variant: "contact_info",
+                    subQuestions: [
+                      { type: "short_text", title: "First name", placeholder: "Jane", contactProperty: "first_name", required: true },
+                      { type: "short_text", title: "Last name", placeholder: "Smith", contactProperty: "last_name", required: true },
+                      { type: "email", title: "Email", placeholder: "name@example.com", contactProperty: "email", required: true },
+                    ],
+                  });
+                  scheduleAutosave({ ...form, questions: [...form.questions, ...qs] });
+                  setSelection({ kind: "question", id: qs[0].id });
+                } else if (cmd.includes("rating") || cmd.includes("star")) {
+                  handleAddQuestion("rating");
+                } else if (cmd.includes("email")) {
+                  handleAddQuestion("email");
+                } else {
+                  const newQ = createDefaultQuestion("short_text");
+                  newQ.title = copilotPrompt.trim();
+                  scheduleAutosave({ ...form, questions: [...form.questions, newQ] });
+                  setSelection({ kind: "question", id: newQ.id });
+                }
+                setCopilotPrompt("");
+                setAiModalOpen(false);
+              }}
+              className="mt-3 flex gap-2"
+            >
+              <input
+                type="text"
+                value={copilotPrompt}
+                onChange={(e) => setCopilotPrompt(e.target.value)}
+                placeholder='e.g. "Add rating", "Switch to dark"'
+                className="flex-1 rounded-[8px] border border-[#DCDCE0] px-3 py-1.5 text-[12.5px] focus:border-[#8F43EE] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-[8px] bg-[#3C323F] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#29252B]"
+              >
+                Apply
+              </button>
+            </form>
             <div className="mt-3 space-y-2">
               <button
                 type="button"

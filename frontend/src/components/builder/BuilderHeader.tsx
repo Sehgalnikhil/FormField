@@ -17,6 +17,7 @@ import { ThemeModeToggle } from "../ThemeModeToggle";
 export type BuilderTopTab = "content" | "workflow" | "connect";
 
 interface BuilderHeaderProps {
+  formId?: string;
   title: string;
   onTitleChange: (title: string) => void;
   activeTab: BuilderTopTab;
@@ -32,6 +33,7 @@ interface BuilderHeaderProps {
 }
 
 export function BuilderHeader({
+  formId,
   title,
   onTitleChange,
   activeTab,
@@ -115,6 +117,23 @@ export function BuilderHeader({
             </button>
           );
         })}
+        {onShareClick && (
+          <button
+            type="button"
+            onClick={onShareClick}
+            className="relative flex h-full items-center px-3.5 text-[13px] text-[#666666] hover:text-[#29252B] transition-colors"
+          >
+            <span>Share</span>
+          </button>
+        )}
+        {formId && (
+          <Link
+            href={`/results/${formId}`}
+            className="relative flex h-full items-center px-3.5 text-[13px] text-[#666666] hover:text-[#29252B] transition-colors"
+          >
+            <span>Results</span>
+          </Link>
+        )}
       </nav>
 
       {/* Right: Publish / Open + View plans (dark teal) + Help + Avatar */}

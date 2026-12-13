@@ -1,5 +1,7 @@
 import json
 import re
+import threading
+import urllib.request
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -122,6 +124,7 @@ class FormTheme(BaseModel):
     closeDate: str = ""
     closedMessage: str = ""
     bgOverlay: str = "none"
+    webhookUrl: str = ""
 
 
 class FormCreate(BaseModel):
@@ -872,6 +875,36 @@ def submit_response(slug: str, payload: ResponseSubmit):
                 )
 
         conn.commit()
+
+        webhook_url = (json.loads(form["theme"]).get("webhookUrl") or "").strip() if form["theme"] else ""
+        if webhook_url.startswith(("http://", "https://")):
+            wh_payload = json.dumps(
+                {
+                    "event": "form_response",
+                    "formId": form["id"],
+                    "slug": form["slug"],
+                    "responseId": resp_id,
+                    "answers": answers,
+                    "submittedAt": now,
+                }
+            ).encode()
+
+            def _send_webhook(url: str, body: bytes) -> None:
+                try:
+                    req = urllib.request.Request(
+                        url,
+                        data=body,
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    urllib.request.urlopen(req, timeout=5).read()
+                except Exception:
+                    pass
+
+            threading.Thread(
+                target=_send_webhook, args=(webhook_url, wh_payload), daemon=True
+            ).start()
+
         return {
             "id": resp_id,
             "formId": form["id"],
@@ -1053,3 +1086,193 @@ def export_responses_csv(form_id: str):
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{slug}-responses.csv"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Model Context Protocol (MCP) Remote Server Endpoints
+# ---------------------------------------------------------------------------
+
+MCP_PROTOCOL_VERSION = "2024-11-05"
+
+MCP_TOOLS = [
+    {
+        "name": "list_forms",
+        "description": "List all forms in the Formfield workspace with status and response counts.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "create_form",
+        "description": "Create a new form in the Formfield workspace.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Title of the new form"},
+                "description": {"type": "string", "description": "Optional description"},
+            },
+            "required": ["title"],
+        },
+    },
+    {
+        "name": "generate_form",
+        "description": "Generate a multi-question form from a natural-language prompt.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "prompt": {"type": "string", "description": "Prompt describing the form to build"},
+            },
+            "required": ["prompt"],
+        },
+    },
+    {
+        "name": "get_form_responses",
+        "description": "Fetch responses and completion analytics for a given form ID.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "form_id": {"type": "string", "description": "ID of the form (e.g. form-fitco-lead-gen)"},
+            },
+            "required": ["form_id"],
+        },
+    },
+    {
+        "name": "list_contacts",
+        "description": "List all contacts stored in the workspace directory.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "create_contact",
+        "description": "Add a new contact to the workspace directory.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Full name"},
+                "email": {"type": "string", "description": "Email address"},
+                "listName": {"type": "string", "description": "Target list name"},
+            },
+            "required": ["email"],
+        },
+    },
+]
+
+
+class McpRpcRequest(BaseModel):
+    jsonrpc: str = "2.0"
+    id: Optional[Any] = None
+    method: str
+    params: Dict[str, Any] = Field(default_factory=dict)
+
+
+@app.get("/api/mcp")
+def mcp_server_info():
+    return {
+        "name": "formfield-mcp",
+        "version": "1.0.0",
+        "protocolVersion": MCP_PROTOCOL_VERSION,
+        "status": "ready",
+        "transport": "streamable-http",
+        "tools": MCP_TOOLS,
+    }
+
+
+@app.post("/api/mcp")
+def mcp_rpc_handler(rpc: McpRpcRequest):
+    method = rpc.method
+    params = rpc.params or {}
+
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": rpc.id,
+            "result": {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": "formfield-mcp", "version": "1.0.0"},
+            },
+        }
+
+    if method == "notifications/initialized":
+        return {"jsonrpc": "2.0", "id": rpc.id, "result": {}}
+
+    if method == "tools/list":
+        return {
+            "jsonrpc": "2.0",
+            "id": rpc.id,
+            "result": {"tools": MCP_TOOLS},
+        }
+
+    if method == "tools/call":
+        tool_name = params.get("name")
+        args = params.get("arguments") or {}
+        try:
+            if tool_name == "list_forms":
+                data = list_forms()
+            elif tool_name == "create_form":
+                title = str(args.get("title") or "").strip()
+                if not title:
+                    raise HTTPException(status_code=422, detail="title is required")
+                data = create_form(
+                    FormCreate(title=title, description=str(args.get("description") or ""))
+                )
+            elif tool_name == "generate_form":
+                prompt = str(args.get("prompt") or "").strip()
+                if not prompt:
+                    raise HTTPException(status_code=422, detail="prompt is required")
+                data = generate_form_from_prompt(PromptGenerateRequest(prompt=prompt))
+            elif tool_name == "get_form_responses":
+                form_id = str(args.get("form_id") or "").strip()
+                if not form_id:
+                    raise HTTPException(status_code=422, detail="form_id is required")
+                data = get_form_responses(form_id)
+            elif tool_name == "list_contacts":
+                data = list_contacts()
+            elif tool_name == "create_contact":
+                email = str(args.get("email") or "").strip()
+                if not email:
+                    raise HTTPException(status_code=422, detail="email is required")
+                data = create_contact(
+                    ContactCreate(
+                        name=str(args.get("name") or ""),
+                        email=email,
+                        source="mcp",
+                        listName=str(args.get("listName") or "All contacts"),
+                    )
+                )
+            else:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": rpc.id,
+                    "error": {"code": -32601, "message": f"Unknown tool: {tool_name}"},
+                }
+
+            return {
+                "jsonrpc": "2.0",
+                "id": rpc.id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(data, indent=2)}],
+                    "structuredContent": data,
+                    "isError": False,
+                },
+            }
+        except HTTPException as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": rpc.id,
+                "result": {
+                    "content": [{"type": "text", "text": str(exc.detail)}],
+                    "isError": True,
+                },
+            }
+
+    return {
+        "jsonrpc": "2.0",
+        "id": rpc.id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }

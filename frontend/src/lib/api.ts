@@ -88,6 +88,7 @@ export interface FormTheme {
   closeDate?: string;
   closedMessage?: string;
   bgOverlay?: "none" | "dark" | "light";
+  webhookUrl?: string;
 }
 
 export interface FormAnalytics {

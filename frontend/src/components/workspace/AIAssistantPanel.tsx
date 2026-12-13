@@ -49,8 +49,67 @@ export function AIAssistantPanel({
   const messages = controlledMessages ?? localMessages;
   const [prompt, setPrompt] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const seqRef = useRef(0);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  const handleVoiceInput = () => {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+    };
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Rec) {
+      setVoiceNote("Voice dictation is not supported in this browser.");
+      setTimeout(() => setVoiceNote(null), 2500);
+      return;
+    }
+    const rec = new Rec();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    setListening(true);
+    setVoiceNote(null);
+    rec.onresult = (ev) => {
+      const transcript = ev.results[0]?.[0]?.transcript;
+      if (transcript) setPrompt((p) => (p ? `${p} ${transcript}` : transcript));
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+  };
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -98,7 +157,7 @@ export function AIAssistantPanel({
       className="hidden md:flex flex-col justify-between w-[288px] shrink-0 h-full rounded-[12px] border border-[#E6DAF5] bg-white overflow-hidden"
     >
       {/* Header */}
-      <div className="relative flex items-center justify-between px-4 py-3 border-b border-[#F2ECF9]">
+      <div ref={menuRef} className="relative flex items-center justify-between px-4 py-3 border-b border-[#F2ECF9]">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-4 w-4 text-[#8F43EE]" aria-hidden="true" />
           <span className="text-[13.5px] font-medium text-[#29252B]">
@@ -249,9 +308,10 @@ export function AIAssistantPanel({
               </button>
               <button
                 type="button"
-                aria-label="Voice input (Coming Soon)"
-                title="Voice input (Coming Soon)"
-                className="rounded p-1 hover:bg-black/5"
+                onClick={handleVoiceInput}
+                aria-label="Voice dictation"
+                title={listening ? "Listening..." : "Dictate prompt"}
+                className={`rounded p-1 hover:bg-black/5 ${listening ? "text-[#8F43EE]" : ""}`}
               >
                 <Mic className="h-3.5 w-3.5" />
               </button>
@@ -273,6 +333,9 @@ export function AIAssistantPanel({
               <Send className="h-3 w-3" />
             </button>
           </div>
+          {voiceNote && (
+            <p className="mt-1.5 text-[11px] text-[#8F43EE]">{voiceNote}</p>
+          )}
         </div>
       </form>
     </motion.aside>

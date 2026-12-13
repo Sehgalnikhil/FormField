@@ -73,8 +73,127 @@ def init_db() -> None:
             except sqlite3.OperationalError:
                 pass
         seed_if_empty(conn)
+        ensure_contact_sales_form(conn)
     finally:
         conn.close()
+
+
+def ensure_contact_sales_form(conn: sqlite3.Connection) -> None:
+    existing = conn.execute(
+        "SELECT id FROM forms WHERE slug = ? OR id = ?",
+        ("contact-sales", "form-contact-sales"),
+    ).fetchone()
+    if existing:
+        return
+
+    now = datetime.now(timezone.utc).isoformat()
+    questions = [
+        {
+            "id": "q1",
+            "type": "multiple_choice",
+            "title": "How can we help you today?",
+            "description": "We'll connect you with the right people.",
+            "required": True,
+            "options": [
+                "I'd like to talk to Sales about Formfield plan options",
+                "I need help with my existing Formfield account",
+            ],
+        },
+        {
+            "id": "q2_first",
+            "type": "short_text",
+            "title": "What is your first name?",
+            "description": "We'll get you connected with our sales team in under 2 minutes.",
+            "required": True,
+            "options": [],
+        },
+        {
+            "id": "q2_last",
+            "type": "short_text",
+            "title": "What is your last name?",
+            "description": "",
+            "required": True,
+            "options": [],
+        },
+        {
+            "id": "q3",
+            "type": "email",
+            "title": "What's your business email address?",
+            "description": "",
+            "required": True,
+            "options": [],
+        },
+        {
+            "id": "q4",
+            "type": "short_text",
+            "title": "What is the name of your company?",
+            "description": "Tell us about your company!",
+            "required": True,
+            "options": [],
+        },
+        {
+            "id": "q5",
+            "type": "multiple_choice",
+            "title": "What is the size of your company?",
+            "description": "",
+            "required": True,
+            "options": ["1-50", "51-250", "251-1000", "1001+"],
+        },
+        {
+            "id": "q6",
+            "type": "short_text",
+            "title": "Please let us know what country you are based in",
+            "description": "Start typing and select from the drop down",
+            "required": True,
+            "options": [],
+            "variant": "dropdown",
+        },
+        {
+            "id": "q7",
+            "type": "multiple_choice",
+            "title": "What are your organization's needs?",
+            "description": "choose all that apply",
+            "required": True,
+            "multipleSelection": True,
+            "options": [
+                "AI Moderated Research Flow",
+                "CRM Integration",
+                "HIPAA Compliance",
+                "Local Data Residency",
+                "Custom Domain and White Labeling",
+                "Admin Features",
+                "Single Sign-On (SSO) Integration",
+                "Video Questions",
+                "ReCAPTCHA",
+                "Lead Enrichment",
+                "Additional Seats",
+                "Other",
+            ],
+        },
+    ]
+    theme = {
+        "background": "#261F28",
+        "textColor": "#FFFFFF",
+        "accentColor": "#FFFFFF",
+        "buttonTextColor": "#261F28",
+    }
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO forms (id, title, description, slug, theme, status, questions, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'published', ?, ?, ?)
+        """,
+        (
+            "form-contact-sales",
+            "Contact Formfield Sales",
+            "Connect with our sales team about Formfield Enterprise plans.",
+            "contact-sales",
+            json.dumps(theme),
+            json.dumps(questions),
+            now,
+            now,
+        ),
+    )
+    conn.commit()
 
 
 def seed_if_empty(conn: sqlite3.Connection) -> None:

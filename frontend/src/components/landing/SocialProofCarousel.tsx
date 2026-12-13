@@ -2,6 +2,7 @@
 import { LandingDialog } from "./LandingDialog";
 
 import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X, ArrowLeft, ArrowRight } from "lucide-react";
 
 interface StoryCard {
@@ -66,6 +67,12 @@ const STORIES: StoryCard[] = [
     summary: "A sample tour operator asks guests about their next destination.",
     fontStyle: "serif",
   },
+  {
+    company: "Atelier Co",
+    stat: "Atelier Co collects client briefs in half the time",
+    summary: "A creative collective routes project inquiries automatically.",
+    fontStyle: "display",
+  },
 ];
 
 function BrandEmblem({ index }: { index: number }) {
@@ -112,7 +119,9 @@ function BrandEmblem({ index }: { index: number }) {
 
 export function SocialProofCarousel() {
   const trackRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
   const [activeIdx, setActiveIdx] = useState(0);
+  const [logoBatch, setLogoBatch] = useState(0);
   const [paused, setPaused] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const touchOrigin = useRef(0);
@@ -146,55 +155,114 @@ export function SocialProofCarousel() {
       setActiveIdx((prev) => {
         const next = (prev + 1) % STORIES.length;
         requestAnimationFrame(() => {
-          const track = trackRef.current;
-          const card = track?.children[next] as HTMLElement | undefined;
-          if (track && card) {
-            track.scrollTo({
-              left:
-                card.offsetLeft -
-                parseFloat(getComputedStyle(track).paddingLeft),
-              behavior: "smooth",
-            });
-          }
+          requestAnimationFrame(() => {
+            const track = trackRef.current;
+            const card = track?.children[next] as HTMLElement | undefined;
+            if (track && card) {
+              track.scrollTo({
+                left:
+                  next === 0
+                    ? 0
+                    : card.offsetLeft -
+                      parseFloat(getComputedStyle(track).paddingLeft),
+                behavior: "smooth",
+              });
+            }
+          });
         });
         return next;
       });
-    }, 5200);
-    return () => window.clearInterval(timer);
+    }, 2400);
+    const logoTimer = window.setInterval(() => {
+      setLogoBatch((b) => (b + 1) % 2);
+    }, 2000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(logoTimer);
+    };
   }, [paused, modalOpen]);
+
+  const visibleMarks = logoBatch === 0 ? STORIES.slice(0, 5) : STORIES.slice(5, 10);
+  const batchOffset = logoBatch === 0 ? 0 : 5;
 
   return (
     <section
       id="stories"
       className="ff-proof"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
     >
-      <div className="ff-customers ff-container">
+      <motion.div
+        className="ff-customers ff-container"
+        initial={reducedMotion ? false : { opacity: 0, y: 28 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      >
         <h2 className="ff-customers-heading">
           Explore how teams use forms to understand their customers
         </h2>
-        <div className="ff-marks" aria-label="Illustrative businesses">
-          {STORIES.slice(0, 5).map((s, idx) => (
-            <button
-              key={s.company}
-              type="button"
-              aria-pressed={activeIdx === idx}
-              onClick={() => scrollToCard(idx)}
-              className={
-                s.fontStyle === "serif"
-                  ? "font-serif italic"
-                  : s.fontStyle === "mono"
-                  ? "font-mono"
-                  : ""
-              }
+        <div className="min-h-[80px]" aria-label="Illustrative businesses">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`batch-${logoBatch}`}
+              className="ff-marks"
+              initial={reducedMotion ? false : { opacity: 1 }}
+              animate={{ opacity: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.2 }}
             >
-              <BrandEmblem index={idx} />
-              <span>{s.company}</span>
-            </button>
-          ))}
+              {visibleMarks.map((s, idx) => {
+                const storyIdx = batchOffset + idx;
+                const isTabActive = activeIdx === storyIdx;
+                return (
+                  <motion.button
+                    key={s.company}
+                    type="button"
+                    aria-pressed={isTabActive}
+                    initial={
+                      reducedMotion
+                        ? false
+                        : { opacity: 0, y: 6, filter: "blur(4px)" }
+                    }
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    exit={
+                      reducedMotion
+                        ? undefined
+                        : { opacity: 0, y: -4, filter: "blur(4px)" }
+                    }
+                    transition={{
+                      duration: 0.36,
+                      delay: reducedMotion ? 0 : idx * 0.05,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={reducedMotion ? undefined : { y: -2, scale: 1.02 }}
+                    whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+                    onClick={() => scrollToCard(storyIdx)}
+                    className={`relative overflow-hidden ${
+                      s.fontStyle === "serif"
+                        ? "font-serif italic"
+                        : s.fontStyle === "mono"
+                        ? "font-mono"
+                        : ""
+                    }`}
+                  >
+                    <BrandEmblem index={storyIdx} />
+                    <span>{s.company}</span>
+                    {isTabActive && !reducedMotion && (
+                      <motion.span
+                        key={`prog-${activeIdx}`}
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: paused || modalOpen ? 0.5 : 1 }}
+                        transition={{ duration: 3.4, ease: "linear" }}
+                        className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-[#8F43EE] origin-left"
+                      />
+                    )}
+                  </motion.button>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         </div>
-      </div>
+      </motion.div>
 
       <div className="ff-stories">
         <div
@@ -209,32 +277,46 @@ export function SocialProofCarousel() {
               scrollToCard(activeIdx + (delta < 0 ? 1 : -1));
           }}
         >
-          {STORIES.map((story, idx) => (
-            <button
-              key={story.company}
-              className="ff-story"
-              aria-pressed={idx === activeIdx}
-              onClick={() => scrollToCard(idx)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  const next =
-                    (idx + (e.key === "ArrowRight" ? 1 : STORIES.length - 1)) %
-                    STORIES.length;
-                  scrollToCard(next);
-                  (trackRef.current?.children[next] as HTMLElement)?.focus({
-                    preventScroll: true,
-                  });
+          {STORIES.map((story, idx) => {
+            const isCardActive = idx === activeIdx;
+            return (
+              <motion.button
+                key={story.company}
+                className="ff-story"
+                aria-pressed={isCardActive}
+                animate={
+                  reducedMotion
+                    ? undefined
+                    : {
+                        scale: isCardActive ? 1.018 : 0.985,
+                        y: isCardActive ? -4 : 0,
+                        opacity: isCardActive ? 1 : 0.88,
+                      }
                 }
-              }}
-            >
-              <div className="ff-story-brand">
-                <BrandEmblem index={idx} />
-                <span>{story.company}</span>
-              </div>
-              <span>{story.stat}</span>
-            </button>
-          ))}
+                whileHover={reducedMotion ? undefined : { y: -5, scale: 1.02 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => scrollToCard(idx)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const next =
+                      (idx + (e.key === "ArrowRight" ? 1 : STORIES.length - 1)) %
+                      STORIES.length;
+                    scrollToCard(next);
+                    (trackRef.current?.children[next] as HTMLElement)?.focus({
+                      preventScroll: true,
+                    });
+                  }
+                }}
+              >
+                <div className="ff-story-brand">
+                  <BrandEmblem index={idx} />
+                  <span>{story.company}</span>
+                </div>
+                <span>{story.stat}</span>
+              </motion.button>
+            );
+          })}
         </div>
 
         <div className="ff-story-controls">
