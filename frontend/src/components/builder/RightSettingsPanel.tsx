@@ -267,10 +267,10 @@ export function RightSettingsPanel({
         <button
           type="button"
           onClick={() => setPanelTab("question")}
-          className={`py-2 text-[12px] font-medium border-b-2 transition-colors ${
+          className={`py-2 text-[12.5px] font-semibold border-b-2 transition-colors ${
             panelTab === "question"
-              ? "border-[#29252B] text-[#29252B]"
-              : "border-transparent text-[#666666] hover:text-[#29252B]"
+              ? "border-[#6D28D9] text-[#6D28D9]"
+              : "border-transparent text-[#6B6670] hover:text-[#191919]"
           }`}
         >
           Question
@@ -278,10 +278,10 @@ export function RightSettingsPanel({
         <button
           type="button"
           onClick={() => setPanelTab("form")}
-          className={`py-2 text-[12px] font-medium border-b-2 transition-colors ${
+          className={`py-2 text-[12.5px] font-semibold border-b-2 transition-colors ${
             panelTab === "form"
-              ? "border-[#29252B] text-[#29252B]"
-              : "border-transparent text-[#666666] hover:text-[#29252B]"
+              ? "border-[#6D28D9] text-[#6D28D9]"
+              : "border-transparent text-[#6B6670] hover:text-[#191919]"
           }`}
         >
           Form &amp; Endings

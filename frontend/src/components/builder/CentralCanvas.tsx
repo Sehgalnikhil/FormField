@@ -91,11 +91,13 @@ export function CentralCanvas({
               : theme.fontFamily,
           backgroundImage: theme.backgroundImage
             ? `url(${theme.backgroundImage})`
-            : undefined,
+            : canvasBg.toUpperCase() === "#FFFFFF"
+              ? "radial-gradient(circle at 92% 10%, rgba(216,180,254,0.28) 0%, rgba(255,255,255,0) 42%), radial-gradient(circle at 8% 92%, rgba(233,213,255,0.28) 0%, rgba(255,255,255,0) 40%)"
+              : undefined,
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
-        className={`border border-[#E5E5E5] rounded-none transition-all duration-200 flex overflow-y-auto ${
+        className={`relative border border-[#EAE8F2] rounded-[20px] shadow-[0_12px_40px_rgba(109,40,217,0.08)] transition-all duration-200 flex overflow-y-auto ${
           layoutMode === "classic"
             ? "items-start justify-center"
             : layoutMode === "card"
@@ -290,7 +292,29 @@ export function CentralCanvas({
 
           {/* Question Editor */}
           {activeQ && (
-            <div className="space-y-2">
+            <div className="space-y-4">
+              {/* Top Progress Header inside Canvas */}
+              {layoutMode !== "classic" && questions.length > 0 && (
+                <div className="flex items-center justify-between gap-4 pb-3">
+                  <div className="space-y-1.5">
+                    <span className="block text-[11.5px] font-semibold opacity-65">
+                      {qIndex + 1} of {questions.length}
+                    </span>
+                    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#EDE9FE]">
+                      <div
+                        className="h-full rounded-full bg-[#6D28D9] transition-all duration-300"
+                        style={{
+                          width: `${Math.round(((qIndex + 1) / questions.length) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11.5px] font-semibold text-[#6D28D9]">
+                    {Math.round(((qIndex + 1) / questions.length) * 100)}%
+                  </span>
+                </div>
+              )}
+
               {/* Optional Question Media Preview */}
               {activeQ.mediaUrl && (
                 <div className="mb-3">
@@ -305,7 +329,7 @@ export function CentralCanvas({
 
               {/* Question Number Badge + Inline Editable Title & Description */}
               <div className="flex items-start gap-2.5">
-                <span className="mt-2 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] bg-[#0445AF] px-1 text-[11px] font-semibold text-white shrink-0">
+                <span className="mt-1.5 inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[6px] bg-[#6D28D9] px-1.5 text-[11.5px] font-semibold text-white shrink-0 shadow-2xs">
                   {qIndex + 1}
                 </span>
 

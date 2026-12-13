@@ -73,7 +73,7 @@ export function EditorToolbar({
                 setAddOpen((o) => !o);
               }
             }}
-            className="inline-flex h-[31px] items-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13px] font-medium text-white hover:bg-[#29252B] transition-colors"
+            className="inline-flex h-[32px] items-center gap-1.5 rounded-[9px] bg-[#6D28D9] px-3.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add content</span>

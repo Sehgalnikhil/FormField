@@ -91,8 +91,8 @@ function SortableQuestionRow({
           subLetter ? "pl-3 pr-2" : "px-2"
         } ${
           selected && !selectedChildId
-            ? "bg-[#EBEBEB] text-[#29252B]"
-            : "text-[#29252B] hover:bg-[#EFEFEF]"
+            ? "bg-[#F3EEFF] border border-[#DDD6FE] text-[#191919] font-semibold"
+            : "text-[#191919] hover:bg-[#EFEFEF] border border-transparent"
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
@@ -183,8 +183,8 @@ function SortableQuestionRow({
                 onClick={() => onSelectChild?.(child.id)}
                 className={`group/child flex items-center justify-between gap-1 rounded-[7px] px-2 py-1 cursor-pointer transition-colors ${
                   isChildSelected
-                    ? "bg-[#EBEBEB] text-[#29252B]"
-                    : "text-[#29252B] hover:bg-[#EFEFEF]"
+                    ? "bg-[#F3EEFF] text-[#191919] font-semibold"
+                    : "text-[#191919] hover:bg-[#EFEFEF]"
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0">
