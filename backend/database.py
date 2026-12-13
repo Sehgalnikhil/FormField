@@ -1,13 +1,27 @@
 import json
+import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-DB_PATH = Path(__file__).parent / "typeform_clone.db"
+DB_PATH = (
+    Path("/tmp/typeform_clone.db")
+    if os.environ.get("VERCEL")
+    else Path(__file__).parent / "typeform_clone.db"
+)
+_INITIALIZED = False
 
 
 def get_connection() -> sqlite3.Connection:
+    global _INITIALIZED
+    if not _INITIALIZED or not DB_PATH.exists():
+        _INITIALIZED = True
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON;")
+        _init_schema(conn)
+        return conn
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -15,8 +29,18 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    conn = get_connection()
+    global _INITIALIZED
+    _INITIALIZED = True
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
     try:
+        _init_schema(conn)
+    finally:
+        conn.close()
+
+
+def _init_schema(conn: sqlite3.Connection) -> None:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS forms (
@@ -74,8 +98,6 @@ def init_db() -> None:
                 pass
         seed_if_empty(conn)
         ensure_contact_sales_form(conn)
-    finally:
-        conn.close()
 
 
 def ensure_contact_sales_form(conn: sqlite3.Connection) -> None:

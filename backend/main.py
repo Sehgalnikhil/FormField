@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import threading
 import urllib.request
@@ -15,7 +16,11 @@ from pydantic import BaseModel, Field
 
 from database import get_connection, init_db
 
-UPLOADS_DIR = Path(__file__).parent / "uploads"
+UPLOADS_DIR = (
+    Path("/tmp/uploads")
+    if os.environ.get("VERCEL")
+    else Path(__file__).parent / "uploads"
+)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -39,6 +44,7 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:3001",
     ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -178,6 +184,11 @@ def row_to_form(row: Any, response_count: int = 0) -> Dict[str, Any]:
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
+
+
+@app.get("/")
+def root_health():
+    return {"status": "ok", "service": "formfield-api"}
 
 
 @app.get("/api/health")
