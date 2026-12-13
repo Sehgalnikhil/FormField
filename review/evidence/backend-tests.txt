@@ -1,0 +1,12 @@
+test_contacts_persistence (test_api.TestFormfieldBackend) ... ok
+test_duplicate_remaps_ids_and_mcp_rpc (test_api.TestFormfieldBackend) ... ok
+test_eight_mandatory_types_and_server_validation (test_api.TestFormfieldBackend) ... ok
+test_full_form_and_response_lifecycle (test_api.TestFormfieldBackend) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.054s
+
+OK
+ok
+published|4
+4

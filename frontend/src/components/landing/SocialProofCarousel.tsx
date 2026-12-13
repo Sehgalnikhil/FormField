@@ -125,15 +125,26 @@ export function SocialProofCarousel() {
   const [modalOpen, setModalOpen] = useState(false);
   const touchOrigin = useRef(0);
 
+  function getTargetScrollLeft(track: HTMLDivElement, index: number) {
+    if (index === 0) return 0;
+    const vw = window.innerWidth;
+    if (vw >= 992) {
+      const inactiveW = Math.min(vw * 0.3185, 510);
+      return index * (inactiveW + 32);
+    }
+    const card = track.children[index] as HTMLElement | undefined;
+    if (!card) return 0;
+    return Math.max(0, card.offsetLeft - parseFloat(getComputedStyle(track).paddingLeft));
+  }
+
   function scrollToCard(index: number) {
     const next = (index + STORIES.length) % STORIES.length;
     setActiveIdx(next);
     requestAnimationFrame(() => {
       const track = trackRef.current;
-      const card = track?.children[next] as HTMLElement | undefined;
-      if (track && card) {
+      if (track) {
         track.scrollTo({
-          left: card.offsetLeft - parseFloat(getComputedStyle(track).paddingLeft),
+          left: getTargetScrollLeft(track, next),
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
             ? "instant"
             : "smooth",
@@ -154,20 +165,13 @@ export function SocialProofCarousel() {
       setActiveIdx((prev) => {
         const next = (prev + 1) % STORIES.length;
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            const track = trackRef.current;
-            const card = track?.children[next] as HTMLElement | undefined;
-            if (track && card) {
-              track.scrollTo({
-                left:
-                  next === 0
-                    ? 0
-                    : card.offsetLeft -
-                      parseFloat(getComputedStyle(track).paddingLeft),
-                behavior: "smooth",
-              });
-            }
-          });
+          const track = trackRef.current;
+          if (track) {
+            track.scrollTo({
+              left: getTargetScrollLeft(track, next),
+              behavior: "smooth",
+            });
+          }
         });
         return next;
       });
@@ -287,12 +291,12 @@ export function SocialProofCarousel() {
                   reducedMotion
                     ? undefined
                     : {
-                        scale: isCardActive ? 1.018 : 0.985,
-                        y: isCardActive ? -4 : 0,
+                        scale: isCardActive ? 1 : 0.97,
+                        y: isCardActive ? -2 : 0,
                         opacity: isCardActive ? 1 : 0.88,
                       }
                 }
-                whileHover={reducedMotion ? undefined : { y: -5, scale: 1.02 }}
+                whileHover={reducedMotion ? undefined : { y: -4, scale: 1 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                 onClick={() => scrollToCard(idx)}
                 onKeyDown={(e) => {

@@ -1232,11 +1232,12 @@
     display: flex;
     gap: 32px;
     align-items: stretch;
-    padding: 0 max(var(--gutter), calc((100vw - 1440px)/2));
+    padding: 12px max(var(--gutter), calc((100vw - 1440px)/2));
     overflow: auto;
     scrollbar-width: none;
-    scroll-padding-left: var(--gutter);
-    overscroll-behavior-x: contain
+    scroll-padding-left: max(var(--gutter), calc((100vw - 1440px)/2));
+    overscroll-behavior-x: contain;
+    contain: layout style;
 }
 
 .ff-story {
@@ -1251,6 +1252,7 @@
     background: radial-gradient(ellipse 68% 40% at 72% 0%, #dfc7ee 0%, transparent 74%), #efedef;
     color: var(--ink);
     transition: flex-basis .48s cubic-bezier(.22, 1, .36, 1), background .4s ease, transform .28s ease;
+    will-change: transform, opacity;
     cursor: pointer
 }
 

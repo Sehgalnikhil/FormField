@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: formfield-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: formfield-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: FORMFIELD_DB_PATH
+        value: /data/typeform_clone.db
+      - key: FORMFIELD_UPLOADS_DIR
+        value: /data/uploads

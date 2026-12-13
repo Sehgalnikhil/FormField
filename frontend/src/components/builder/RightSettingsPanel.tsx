@@ -79,7 +79,6 @@ export function RightSettingsPanel({
 }: RightSettingsPanelProps) {
   const [questionTab, setQuestionTab] = useState<"text" | "video">("text");
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
-  const [mediaInputOpen, setMediaInputOpen] = useState(false);
   const [mediaModalTarget, setMediaModalTarget] = useState<"welcome" | "question" | null>(null);
 
   if (selection.kind === "welcome" && welcome && onUpdateWelcome) {
@@ -146,7 +145,7 @@ export function RightSettingsPanel({
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
-            {(mediaInputOpen || welcome.imageUrl) && (
+            {Boolean(welcome.imageUrl) && (
               <div className="mt-2 space-y-1.5">
                 <input
                   type="url"
@@ -695,7 +694,7 @@ export function RightSettingsPanel({
               <Plus className="h-3 w-3" />
             </button>
           </div>
-          {(mediaInputOpen || question.mediaUrl) && (
+          {Boolean(question.mediaUrl) && (
             <div className="mt-2 space-y-1.5">
               <input
                 type="url"

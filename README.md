@@ -79,6 +79,10 @@ npm run build
 npm run start -- -p 3000
 ```
 
+### 3. Persistent-Volume Deployment (Render)
+
+For durable cloud SQLite and uploaded media persistence across restarts, deploy `backend/` using the included `render.yaml` (mounts a 1 GB persistent disk at `/data` with `FORMFIELD_DB_PATH=/data/typeform_clone.db` and `FORMFIELD_UPLOADS_DIR=/data/uploads`), then set `NEXT_PUBLIC_API_URL` on the Vercel `frontend` project to your Render service URL.
+
 ---
 
 ## Environment Variables
@@ -172,3 +176,5 @@ To keep the project self-contained without requiring external API keys or third-
 - **Formfield AI** uses local template-based prompt scaffolding rather than a live LLM API.
 - **Google / Microsoft Sign-Up** buttons create a local demo session without collecting third-party credentials.
 - **Automations**, **Pages**, **Research Flow**, and **Integrations** provide local interactive UI simulations connected to your workspace forms where applicable.
+
+For a backend with a persistent disk, set `FORMFIELD_DB_PATH` to a database file under an existing mounted directory and `FORMFIELD_UPLOADS_DIR` to a directory on that volume. The serverless defaults use temporary storage. The [submission review](review/FINAL_SUBMISSION_REPORT.md) records the deployment verification status.

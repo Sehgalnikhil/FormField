@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from database import get_connection, init_db
 
-UPLOADS_DIR = (
+UPLOADS_DIR = Path(os.environ["FORMFIELD_UPLOADS_DIR"]) if os.environ.get("FORMFIELD_UPLOADS_DIR") else (
     Path("/tmp/uploads")
     if os.environ.get("VERCEL")
     else Path(__file__).parent / "uploads"
@@ -445,6 +445,38 @@ def duplicate_form(form_id: str):
         now = datetime.now(timezone.utc).isoformat()
         new_title = f"{existing['title']} (Copy)"
         new_slug = f"{slugify(new_title)}-{uuid.uuid4().hex[:4]}"
+
+        orig_questions = json.loads(existing["questions"])
+        id_map: Dict[str, str] = {}
+        for q in orig_questions:
+            old_qid = q.get("id", "")
+            if old_qid:
+                id_map[old_qid] = f"q-{uuid.uuid4().hex[:8]}"
+            for child in q.get("children") or []:
+                old_cid = child.get("id", "")
+                if old_cid:
+                    id_map[old_cid] = f"q-{uuid.uuid4().hex[:8]}"
+
+        def remap_question(q: Dict[str, Any]) -> Dict[str, Any]:
+            cloned = dict(q)
+            if cloned.get("id") in id_map:
+                cloned["id"] = id_map[cloned["id"]]
+            if cloned.get("alwaysGoTo") in id_map:
+                cloned["alwaysGoTo"] = id_map[cloned["alwaysGoTo"]]
+            if cloned.get("logicRules"):
+                cloned["logicRules"] = [
+                    {
+                        **rule,
+                        "targetId": id_map.get(rule.get("targetId", ""), rule.get("targetId", "")),
+                    }
+                    for rule in cloned["logicRules"]
+                ]
+            if cloned.get("children"):
+                cloned["children"] = [remap_question(c) for c in cloned["children"]]
+            return cloned
+
+        remapped_questions = json.dumps([remap_question(q) for q in orig_questions])
+
         conn.execute(
             """
             INSERT INTO forms (id, title, description, slug, theme, status, questions, created_at, updated_at)
@@ -456,7 +488,7 @@ def duplicate_form(form_id: str):
                 existing["description"],
                 new_slug,
                 existing["theme"],
-                existing["questions"],
+                remapped_questions,
                 now,
                 now,
             ),
@@ -784,12 +816,42 @@ def submit_response(slug: str, payload: ResponseSubmit):
                     )
                 if qtype in ("number", "rating"):
                     try:
-                        float(val)
+                        num_val = float(val)
                     except ValueError:
                         raise HTTPException(
                             status_code=422,
                             detail=f"Numeric value required for '{item.get('title', iid)}'.",
                         )
+                    if qtype == "rating":
+                        default_min = 0 if qvar == "nps" else 1
+                        default_max = 10 if qvar == "nps" else 5
+                        min_val = item.get("scaleMin") if item.get("scaleMin") is not None else default_min
+                        max_val = item.get("scaleMax") if item.get("scaleMax") is not None else default_max
+                        if num_val < float(min_val) or num_val > float(max_val):
+                            raise HTTPException(
+                                status_code=422,
+                                detail=f"Rating for '{item.get('title', iid)}' must be between {min_val} and {max_val}.",
+                            )
+                if qtype == "yes_no":
+                    allowed_yn = set(item.get("options") or ["Yes", "No"])
+                    if val not in allowed_yn:
+                        raise HTTPException(
+                            status_code=422,
+                            detail=f"Invalid choice for '{item.get('title', iid)}'.",
+                        )
+                if qtype == "multiple_choice" and qvar not in ("ranking", "matrix", "legal"):
+                    opts = set(item.get("options") or [])
+                    if opts and not item.get("otherOption") and not item.get("noneOption"):
+                        selected_vals = (
+                            [v.strip() for v in val.split(",") if v.strip()]
+                            if item.get("multipleSelection")
+                            else [val]
+                        )
+                        if any(sv not in opts for sv in selected_vals):
+                            raise HTTPException(
+                                status_code=422,
+                                detail=f"Invalid option selected for '{item.get('title', iid)}'.",
+                            )
 
         for q in questions:
             qid = q.get("id")
@@ -1074,20 +1136,26 @@ def export_responses_csv(form_id: str):
         else:
             flat_qs.append(q)
 
+    def safe_csv_cell(value: Any) -> str:
+        s = "" if value is None else str(value)
+        if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + s
+        return s
+
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
-        ["responseId", "status", "submittedAt", "score", *[q.get("title") or q["id"] for q in flat_qs]]
+        ["responseId", "status", "submittedAt", "score", *[safe_csv_cell(q.get("title") or q["id"]) for q in flat_qs]]
     )
     for r in data["responses"]:
         ans = r["answers"]
         writer.writerow(
             [
-                r["id"],
+                safe_csv_cell(r["id"]),
                 "partial" if r.get("isPartial") else "completed",
-                r["submittedAt"],
-                ans.get("__score", ""),
-                *[ans.get(q["id"], "") for q in flat_qs],
+                safe_csv_cell(r["submittedAt"]),
+                safe_csv_cell(ans.get("__score", "")),
+                *[safe_csv_cell(ans.get(q["id"], "")) for q in flat_qs],
             ]
         )
 

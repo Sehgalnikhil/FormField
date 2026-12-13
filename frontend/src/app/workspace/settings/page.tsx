@@ -695,7 +695,7 @@ function AdminSettingsContent() {
                     <button
                       type="button"
                       onClick={() =>
-                        showToast("Local REST API: http://127.0.0.1:8008/docs")
+                        showToast(`REST API docs: ${(process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008")}/docs`)
                       }
                       className="underline text-[#29252B]"
                     >

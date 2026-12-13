@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
@@ -100,8 +100,16 @@ function BuilderContent() {
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<
+    "idle" | "dirty" | "saving" | "saved" | "failed"
+  >("idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
+  const flushRef = useRef<(() => Promise<boolean>) | null>(null);
+  const saveSeqRef = useRef(0);
   const latestFormRef = useRef<FormRecord | null>(null);
 
   // Interactive Preview state
@@ -144,8 +152,93 @@ function BuilderContent() {
     return () => {
       window.clearTimeout(t);
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
     };
   }, [formId]);
+
+  useEffect(() => {
+    if (saveState !== "dirty" && saveState !== "saving" && saveState !== "failed") {
+      return;
+    }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveState]);
+
+  const flushSave = useCallback(
+    async (statusOverride?: "draft" | "published"): Promise<boolean> => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (retryTimerRef.current) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      if (statusOverride && latestFormRef.current) {
+        latestFormRef.current = { ...latestFormRef.current, status: statusOverride };
+        dirtyRef.current = true;
+      }
+      if (inFlightSaveRef.current) {
+        dirtyRef.current = true;
+        return inFlightSaveRef.current;
+      }
+
+      const run = (async (): Promise<boolean> => {
+        let allOk = true;
+        while (dirtyRef.current) {
+          const target = latestFormRef.current;
+          if (!target) break;
+          dirtyRef.current = false;
+          const seq = ++saveSeqRef.current;
+          setSaving(true);
+          setSaveState("saving");
+          try {
+            const updated = await api.updateForm(target.id, {
+              title: target.title,
+              description: target.description,
+              theme: target.theme,
+              questions: target.questions,
+              status: target.status,
+            });
+            if (!dirtyRef.current && seq === saveSeqRef.current) {
+              setForm(updated);
+              latestFormRef.current = updated;
+              setSavedAt(new Date().toLocaleTimeString());
+              setSaveState("saved");
+              setError(null);
+            }
+          } catch (err) {
+            allOk = false;
+            dirtyRef.current = true;
+            setSaveState("failed");
+            setError(err instanceof Error ? err.message : "Autosave failed");
+            retryTimerRef.current = window.setTimeout(() => {
+              void flushRef.current?.();
+            }, 2500);
+            break;
+          }
+        }
+        setSaving(false);
+        return allOk;
+      })();
+
+      inFlightSaveRef.current = run;
+      try {
+        return await run;
+      } finally {
+        inFlightSaveRef.current = null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    flushRef.current = () => flushSave();
+  }, [flushSave]);
 
   const scheduleAutosave = (nextForm: FormRecord, skipHistory = false) => {
     if (!skipHistory && latestFormRef.current) {
@@ -154,25 +247,15 @@ function BuilderContent() {
     }
     setForm(nextForm);
     latestFormRef.current = nextForm;
+    dirtyRef.current = true;
+    setSaveState("dirty");
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(async () => {
-      const target = latestFormRef.current;
-      if (!target) return;
-      setSaving(true);
-      try {
-        await api.updateForm(target.id, {
-          title: target.title,
-          description: target.description,
-          theme: target.theme,
-          questions: target.questions,
-          status: target.status,
-        });
-        setSavedAt(new Date().toLocaleTimeString());
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Autosave failed");
-      } finally {
-        setSaving(false);
-      }
+    if (retryTimerRef.current) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      void flushSave();
     }, 450);
   };
 
@@ -329,29 +412,10 @@ function BuilderContent() {
 
   const handlePublishToggle = async () => {
     const nextStatus = form.status === "published" ? "draft" : "published";
-    if (saveTimerRef.current) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    const latest = latestFormRef.current || form;
-    setSaving(true);
-    try {
-      const updated = await api.updateForm(form.id, {
-        title: latest.title,
-        description: latest.description,
-        theme: latest.theme,
-        questions: latest.questions,
-        status: nextStatus,
-      });
-      setForm(updated);
-      latestFormRef.current = updated;
-      setSavedAt(new Date().toLocaleTimeString());
-      if (nextStatus === "published") {
-        setPublishCopied(false);
-        setPublishModalOpen(true);
-      }
-    } finally {
-      setSaving(false);
+    const ok = await flushSave(nextStatus);
+    if (ok && nextStatus === "published") {
+      setPublishCopied(false);
+      setPublishModalOpen(true);
     }
   };
 
@@ -446,7 +510,12 @@ function BuilderContent() {
         status={form.status}
         slug={form.slug}
         saving={saving}
+        saveState={saveState}
         savedAt={savedAt}
+        onRetrySave={() => void flushSave()}
+        onNavigateWorkspace={() => {
+          void flushSave().then(() => router.push("/workspace"));
+        }}
         onPublishToggle={handlePublishToggle}
         onShareClick={handleShareClick}
         onOpenComingSoon={(label) =>

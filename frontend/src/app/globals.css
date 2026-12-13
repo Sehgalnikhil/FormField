@@ -142,6 +142,10 @@ html.dark .focus\:bg-white:focus {
   background-color: #251e2c !important;
 }
 
+html.dark .group:hover .group-hover\:text-black {
+  color: #ffffff !important;
+}
+
 /* Inputs & Selects */
 html.dark input:not([type="color"]),
 html.dark select,
@@ -158,6 +162,10 @@ body {
   background-color: var(--tf-light);
   color: var(--tf-dark);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overflow-x: hidden;
 }
 

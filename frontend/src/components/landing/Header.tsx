@@ -1,8 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Menu, X, PanelsTopLeft, LayoutGrid, Wrench, Sparkles } from "lucide-react";
+import { ChevronDown, Menu, X, PanelsTopLeft, LayoutGrid, Wrench, Sparkles, Copy, Check, ArrowRight } from "lucide-react";
 import { FormfieldLogo } from "./FormfieldLogo";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
 
 const PLATFORM_ITEMS = [
   { label: "Platform overview", desc: "What is Formfield?", href: "/workspace" },
@@ -99,12 +102,20 @@ function MenuPanel({ name }: { name: MenuName }) {
 export function Header() {
   const [announcement, setAnnouncement] = useState(true);
   const [menu, setMenu] = useState<MenuName | null>(null);
+  const [mcpDrawerOpen, setMcpDrawerOpen] = useState(false);
+  const [mcpCopied, setMcpCopied] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const triggers = useRef<Partial<Record<MenuName, HTMLButtonElement | null>>>({});
-  function close() { setMenu(null); setMobile(false); }
+  function close() { setMenu(null); setMcpDrawerOpen(false); setMobile(false); }
+  const mcpUrl = `${API_BASE}/api/mcp`;
+  function handleCopyMcp() {
+    void navigator.clipboard.writeText(mcpUrl);
+    setMcpCopied(true);
+    setTimeout(() => setMcpCopied(false), 2000);
+  }
 
   useEffect(() => {
     const scroll = () => setScrolled(window.scrollY > 100);
@@ -122,7 +133,7 @@ export function Header() {
       onMouseLeave={()=>{if(!mobile)setMenu(null);}}
       onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))close();}}
       onKeyDown={e=>{
-        if(e.key==="Escape") { if(menu){triggers.current[menu]?.focus();setMenu(null);} else {toggle.current?.focus();close();} }
+        if(e.key==="Escape") { if(menu){triggers.current[menu]?.focus();setMenu(null);} else if(mcpDrawerOpen){setMcpDrawerOpen(false);} else {toggle.current?.focus();close();} }
       }}>
       <div className="ff-nav-inner ff-container">
         <Link href="/" aria-label="Formfield home" onMouseEnter={()=>setMenu(null)}><FormfieldLogo/></Link>
@@ -138,11 +149,17 @@ export function Header() {
             {menu===name && <MenuPanel name={name}/>}
           </div>)}
           <Link href="/#pricing" onMouseEnter={()=>setMenu(null)}>Pricing</Link>
-          <Link href="/mcp" className="ff-nav-mcp" onMouseEnter={()=>setMenu(null)}>
+          <button
+            type="button"
+            className="ff-nav-mcp"
+            aria-expanded={mcpDrawerOpen}
+            onMouseEnter={() => setMenu(null)}
+            onClick={() => { setMenu(null); setMcpDrawerOpen((o) => !o); }}
+          >
             <Sparkles size={14} className="text-[#eccffa]" />
             <span>MCP</span>
             <small className="ff-new">New</small>
-          </Link>
+          </button>
           <div className="ff-mobile-actions"><Link href="/f/contact-sales">Contact sales</Link><Link href="/signup">Log in</Link></div>
         </nav>
         <div className="ff-nav-actions" onMouseEnter={()=>{if(!mobile)setMenu(null);}}>
@@ -151,6 +168,64 @@ export function Header() {
           <button aria-label={mobile?"Close navigation":"Open navigation"} aria-expanded={mobile} onClick={()=>{setMobile(!mobile);setMenu(null);}} className="ff-menu-toggle" ref={toggle}>{mobile?<X/>:<Menu/>}</button>
         </div>
       </div>
+      {mcpDrawerOpen && (
+        <div
+          className="ff-menu-panel border-t border-white/10"
+          role="region"
+          aria-label="Formfield MCP quick connect"
+        >
+          <div className="ff-container py-7 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d59ae8]">
+                <Sparkles size={13} />
+                <span>FORMFIELD MCP SERVER</span>
+              </div>
+              <h2
+                className="mt-2 text-2xl sm:text-[28px] font-normal tracking-tight text-white"
+                style={{ fontFamily: "var(--font-serif)" }}
+              >
+                Connect Claude, ChatGPT, or Cursor to Formfield
+              </h2>
+              <p className="mt-1.5 text-[13.5px] text-white/75">
+                Create forms, analyze responses, and automate workflows directly from your AI assistant.
+              </p>
+            </div>
+
+            <div className="w-full max-w-[440px] space-y-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/20 bg-white/[0.06] px-3.5 py-2.5">
+                <code className="truncate font-mono text-[13px] text-white">{mcpUrl}</code>
+                <button
+                  type="button"
+                  onClick={handleCopyMcp}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    mcpCopied ? "bg-[#eccffa] text-[#2a222b]" : "bg-white text-[#191919] hover:bg-white/90"
+                  }`}
+                >
+                  {mcpCopied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{mcpCopied ? "Copied!" : "Copy"}</span>
+                </button>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <Link
+                  href="/mcp"
+                  onClick={() => setMcpDrawerOpen(false)}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#eccffa] hover:underline"
+                >
+                  <span>Open full Formfield MCP page</span>
+                  <ArrowRight size={13} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMcpDrawerOpen(false)}
+                  className="text-white/60 hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   </>;
 }

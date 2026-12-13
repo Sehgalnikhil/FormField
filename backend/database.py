@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-DB_PATH = (
+DB_PATH = Path(os.environ["FORMFIELD_DB_PATH"]) if os.environ.get("FORMFIELD_DB_PATH") else (
     Path("/tmp/typeform_clone.db")
     if os.environ.get("VERCEL")
     else Path(__file__).parent / "typeform_clone.db"
@@ -15,12 +15,17 @@ _INITIALIZED = False
 
 def get_connection() -> sqlite3.Connection:
     global _INITIALIZED
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not _INITIALIZED or not DB_PATH.exists():
-        _INITIALIZED = True
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
-        _init_schema(conn)
+        try:
+            _init_schema(conn)
+        except Exception:
+            conn.close()
+            raise
+        _INITIALIZED = True
         return conn
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -30,12 +35,13 @@ def get_connection() -> sqlite3.Connection:
 
 def init_db() -> None:
     global _INITIALIZED
-    _INITIALIZED = True
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
         _init_schema(conn)
+        _INITIALIZED = True
     finally:
         conn.close()
 
@@ -84,18 +90,18 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
             );
+
+            CREATE INDEX IF NOT EXISTS idx_responses_form_id ON responses(form_id);
+            CREATE INDEX IF NOT EXISTS idx_form_events_form_id ON form_events(form_id);
             """
         )
         conn.commit()
-        for col_sql in (
-            "ALTER TABLE responses ADD COLUMN is_partial INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE responses ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
-        ):
-            try:
-                conn.execute(col_sql)
-                conn.commit()
-            except sqlite3.OperationalError:
-                pass
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(responses)")}
+        with conn:
+            if "is_partial" not in columns:
+                conn.execute("ALTER TABLE responses ADD COLUMN is_partial INTEGER NOT NULL DEFAULT 0")
+            if "session_id" not in columns:
+                conn.execute("ALTER TABLE responses ADD COLUMN session_id TEXT NOT NULL DEFAULT ''")
         seed_if_empty(conn)
         ensure_contact_sales_form(conn)
 

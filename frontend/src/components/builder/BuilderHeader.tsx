@@ -25,7 +25,10 @@ interface BuilderHeaderProps {
   status: "draft" | "published";
   slug: string;
   saving: boolean;
+  saveState?: "idle" | "dirty" | "saving" | "saved" | "failed";
   savedAt: string | null;
+  onRetrySave?: () => void;
+  onNavigateWorkspace?: () => void;
   onPublishToggle: () => void;
   onShareClick?: () => void;
   onOpenComingSoon: (label: string) => void;
@@ -41,7 +44,10 @@ export function BuilderHeader({
   status,
   slug,
   saving,
+  saveState = "idle",
   savedAt,
+  onRetrySave,
+  onNavigateWorkspace,
   onPublishToggle,
   onShareClick,
   onOpenComingSoon,
@@ -55,6 +61,12 @@ export function BuilderHeader({
       <div className="flex items-center gap-2 min-w-0">
         <Link
           href="/workspace"
+          onClick={(e) => {
+            if (onNavigateWorkspace) {
+              e.preventDefault();
+              onNavigateWorkspace();
+            }
+          }}
           className="inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-1 text-[13px] font-medium text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B] transition-colors shrink-0"
         >
           <FileText className="h-3.5 w-3.5" />
@@ -72,12 +84,22 @@ export function BuilderHeader({
         />
 
         <span className="hidden lg:inline-flex items-center gap-1 text-[11px] text-[#888888] ml-1 shrink-0">
-          {saving ? (
+          {saving || saveState === "saving" ? (
             <>
               <Loader2 className="h-3 w-3 animate-spin" />
               <span>Saving...</span>
             </>
-          ) : savedAt ? (
+          ) : saveState === "failed" ? (
+            <button
+              type="button"
+              onClick={onRetrySave}
+              className="text-rose-600 font-medium hover:underline"
+            >
+              Save failed · Retry
+            </button>
+          ) : saveState === "dirty" ? (
+            <span className="text-[#888888]">Unsaved changes</span>
+          ) : saveState === "saved" || savedAt ? (
             <>
               <Check className="h-3 w-3 text-[#1F7A70]" />
               <span>Saved</span>
