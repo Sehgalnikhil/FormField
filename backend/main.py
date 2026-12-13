@@ -1887,6 +1887,75 @@ def get_form_responses(form_id: str):
         conn.close()
 
 
+@app.get("/api/analytics/workspace")
+def get_workspace_analytics():
+    conn = get_connection()
+    try:
+        form_rows = conn.execute("SELECT id FROM forms").fetchall()
+        resp_rows = conn.execute(
+            "SELECT id, form_id, submitted_at, is_partial FROM responses ORDER BY submitted_at DESC"
+        ).fetchall()
+        event_rows = conn.execute(
+            "SELECT form_id, session_id, event_type, question_id, duration_ms FROM form_events"
+        ).fetchall()
+
+        resp_by_form: Dict[str, List[Dict[str, Any]]] = {r["id"]: [] for r in form_rows}
+        for r in resp_rows:
+            resp_by_form.setdefault(r["form_id"], []).append(
+                {
+                    "id": r["id"],
+                    "formId": r["form_id"],
+                    "answers": {},
+                    "submittedAt": r["submitted_at"],
+                    "isPartial": bool(r["is_partial"]),
+                }
+            )
+
+        events_by_form: Dict[str, List[Any]] = {}
+        for e in event_rows:
+            events_by_form.setdefault(e["form_id"], []).append(e)
+
+        metrics_by_form: Dict[str, Any] = {}
+        for fid, responses in resp_by_form.items():
+            completed_responses = [r for r in responses if not r["isPartial"]]
+            f_events = events_by_form.get(fid, [])
+            view_sessions = {e["session_id"] for e in f_events if e["event_type"] == "view"}
+            complete_events = [e for e in f_events if e["event_type"] == "complete"]
+            partial_count = sum(1 for r in responses if r["isPartial"]) or sum(
+                1 for e in f_events if e["event_type"] == "partial"
+            )
+            durations = [e["duration_ms"] for e in complete_events if e["duration_ms"] > 0]
+            avg_duration_sec = (
+                round(sum(durations) / len(durations) / 1000, 1) if durations else 0.0
+            )
+            total_views = max(len(view_sessions), len(completed_responses))
+            completion_rate = (
+                round((len(completed_responses) / total_views) * 100)
+                if total_views > 0
+                else 0
+            )
+            step_views: Dict[str, set] = {}
+            for e in f_events:
+                if e["event_type"] == "step" and e["question_id"]:
+                    step_views.setdefault(e["question_id"], set()).add(e["session_id"])
+
+            metrics_by_form[fid] = {
+                "responses": responses,
+                "analytics": {
+                    "totalViews": total_views,
+                    "completedCount": len(completed_responses),
+                    "completionRate": completion_rate,
+                    "avgDurationSec": avg_duration_sec,
+                    "partialCount": partial_count,
+                    "viewsByQuestion": {k: len(v) for k, v in step_views.items()},
+                },
+            }
+
+        return {"metricsByForm": metrics_by_form}
+    finally:
+        conn.close()
+
+
 @app.get("/api/forms/{form_id}/responses.csv")
 def export_responses_csv(form_id: str):
     import csv

@@ -18,7 +18,7 @@ import {
   Pencil,
   Activity,
 } from "lucide-react";
-import { api, FormAnalytics, FormRecord, FormResponseRecord } from "@/lib/api";
+import { api, FormAnalytics, FormRecord, FormResponseRecord, readSessionCache, writeSessionCache } from "@/lib/api";
 
 interface CustomChart {
   id: string;
@@ -58,8 +58,12 @@ export function InsightsView({ forms }: InsightsViewProps) {
   );
   const [customCharts, setCustomCharts] = useState<CustomChart[]>([]);
   const [toast, setToast] = useState<string | null>(null);
-  const [metricsByForm, setMetricsByForm] = useState<Record<string, FormMetricsEntry>>({});
-  const [metricsLoaded, setMetricsLoaded] = useState(false);
+  const [metricsByForm, setMetricsByForm] = useState<Record<string, FormMetricsEntry>>(
+    () => readSessionCache<Record<string, FormMetricsEntry>>("formfield_cache_insights_metrics") || {}
+  );
+  const [metricsLoaded, setMetricsLoaded] = useState(
+    () => Boolean(readSessionCache<Record<string, FormMetricsEntry>>("formfield_cache_insights_metrics"))
+  );
   const [nowMs] = useState(() => Date.now());
   const [perfSort, setPerfSort] = useState<PerfSortKey>("responses");
   const [selectedPerfFormId, setSelectedPerfFormId] = useState<string>(() => forms[0]?.id || "");
@@ -73,21 +77,31 @@ export function InsightsView({ forms }: InsightsViewProps) {
   useEffect(() => {
     if (forms.length === 0) return;
     let cancelled = false;
-    Promise.allSettled(
-      forms.map(async (f) => {
-        const res = await api.getFormResponses(f.id);
-        return { id: f.id, res };
-      })
-    )
-      .then((results) => {
+    api
+      .getWorkspaceAnalytics()
+      .then((res) => {
         if (cancelled) return;
-        const map: Record<string, FormMetricsEntry> = {};
-        for (const r of results) {
-          if (r.status === "fulfilled") {
-            map[r.value.id] = r.value.res;
+        setMetricsByForm(res.metricsByForm);
+        writeSessionCache("formfield_cache_insights_metrics", res.metricsByForm);
+      })
+      .catch(() => {
+        // Fallback to per-form responses if batch endpoint is unavailable
+        Promise.allSettled(
+          forms.map(async (f) => {
+            const res = await api.getFormResponses(f.id);
+            return { id: f.id, res };
+          })
+        ).then((results) => {
+          if (cancelled) return;
+          const map: Record<string, FormMetricsEntry> = {};
+          for (const r of results) {
+            if (r.status === "fulfilled") {
+              map[r.value.id] = r.value.res;
+            }
           }
-        }
-        setMetricsByForm(map);
+          setMetricsByForm(map);
+          writeSessionCache("formfield_cache_insights_metrics", map);
+        });
       })
       .finally(() => {
         if (!cancelled) setMetricsLoaded(true);

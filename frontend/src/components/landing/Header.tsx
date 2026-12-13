@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Menu, X, PanelsTopLeft, LayoutGrid, Wrench, Sparkles, Copy, Check, ArrowRight } from "lucide-react";
 import { FormfieldLogo } from "./FormfieldLogo";
+import { api } from "@/lib/api";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
@@ -116,6 +117,10 @@ export function Header() {
     setMcpCopied(true);
     setTimeout(() => setMcpCopied(false), 2000);
   }
+
+  useEffect(() => {
+    api.warmupBackend();
+  }, []);
 
   useEffect(() => {
     const scroll = () => setScrolled(window.scrollY > 100);

@@ -197,6 +197,25 @@ export interface FormResponseRecord {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
 
+export function readSessionCache<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSessionCache<T>(key: string, value: T): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -214,6 +233,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  warmupBackend: () => {
+    if (typeof window === "undefined") return;
+    fetch(`${API_BASE}/api/health`, { cache: "no-store" }).catch(() => undefined);
+  },
+  getWorkspaceAnalytics: () =>
+    request<{
+      metricsByForm: Record<
+        string,
+        { responses: FormResponseRecord[]; analytics?: FormAnalytics }
+      >;
+    }>("/api/analytics/workspace"),
   listForms: () => request<FormRecord[]>("/api/forms"),
   getForm: (id: string) => request<FormRecord>(`/api/forms/${id}`),
   createForm: (data: {

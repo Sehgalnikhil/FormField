@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, X } from "lucide-react";
-import { api, FormRecord, QuestionItem, WorkspaceInviteRecord } from "@/lib/api";
+import { api, FormRecord, QuestionItem, readSessionCache, WorkspaceInviteRecord, writeSessionCache } from "@/lib/api";
 import { demoAuth, DemoSession } from "@/lib/auth";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { AIAssistantPanel, AIChatMessage } from "@/components/workspace/AIAssistantPanel";
@@ -189,6 +189,11 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
       if (cancelled) return;
       setSession(demoAuth.getSession());
       try {
+        const cachedForms = readSessionCache<FormRecord[]>("formfield_cache_forms");
+        if (cachedForms && cachedForms.length > 0) {
+          setForms(cachedForms);
+          setLoading(false);
+        }
         const savedCollapsed = localStorage.getItem("formfield_ai_collapsed");
         if (savedCollapsed !== null) setAiCollapsed(savedCollapsed === "true");
         const savedOrg = localStorage.getItem("formfield_org_name");
@@ -215,6 +220,7 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
           if (!cancelled) {
             setForms(data);
             setLoading(false);
+            writeSessionCache("formfield_cache_forms", data);
           }
         })
         .catch((err) => {
