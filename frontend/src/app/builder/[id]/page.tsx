@@ -13,8 +13,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  AlertCircle,
-  CheckCircle2,
   GitBranch,
   Send,
   Sparkles,
@@ -45,6 +43,12 @@ import {
   buildQuestionsFromElement,
 } from "@/components/workspace/FormElementsModal";
 import { TurnResponsesToContactsModal } from "@/components/builder/TurnResponsesToContactsModal";
+import {
+  AccessibilityAuditModal,
+  VersionHistoryModal,
+  FormSettingsModal,
+} from "@/components/builder/BuilderToolsModals";
+import { FormMode } from "@/components/builder/LeftPagesPanel";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
   enabled: false,
@@ -87,6 +91,8 @@ function BuilderContent() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [contactsSyncOpen, setContactsSyncOpen] = useState(false);
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
+  const [modeSetupModal, setModeSetupModal] = useState<FormMode | null>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -421,10 +427,6 @@ function BuilderContent() {
     }
   };
 
-  // Accessibility checks
-  const untitledCount = form.questions.filter((q) => !q.title.trim()).length;
-  const requiredCount = form.questions.filter((q) => q.required).length;
-
   const publicUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/f/${form.slug}`
@@ -546,7 +548,14 @@ function BuilderContent() {
             selection={selection}
             welcomeEnabled={welcome.enabled}
             layoutMode={form.theme.layoutMode || "universal"}
+            formMode={form.theme.formMode || "universal"}
             onChangeLayoutMode={(mode) => handleUpdateTheme({ layoutMode: mode })}
+            onChangeFormMode={(mode) => {
+              handleUpdateTheme({ formMode: mode });
+              if (mode !== "universal") {
+                setModeSetupModal(mode);
+              }
+            }}
             onSelect={setSelection}
             onAddQuestion={handleAddQuestion}
             onOpenAddModal={() => setElementsModalOpen(true)}
@@ -594,6 +603,7 @@ function BuilderContent() {
                 setPreviewOpen(true);
               }}
               onOpenAccessibility={() => setA11yOpen(true)}
+              onOpenVersionHistory={() => setVersionHistoryOpen(true)}
               onOpenLanguage={() => setLangOpen(true)}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenContactsSync={() => setContactsSyncOpen(true)}
@@ -1283,48 +1293,25 @@ function BuilderContent() {
       )}
 
       {/* Accessibility Audit Modal */}
-      {a11yOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Accessibility Audit</h2>
-              <button
-                type="button"
-                onClick={() => setA11yOpen(false)}
-                className="rounded p-1 text-[#666666]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-2 text-[12.5px]">
-              <div className="flex items-center gap-2">
-                {untitledCount === 0 ? (
-                  <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 text-amber-500" />
-                )}
-                <span>
-                  {untitledCount === 0
-                    ? "All questions have titles."
-                    : `${untitledCount} question(s) are missing titles.`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
-                <span>Keyboard navigation (Enter &amp; Tab) enabled.</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#1F7A70]" />
-                <span>{requiredCount} required field(s) validated.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <AccessibilityAuditModal
+        open={a11yOpen}
+        theme={form.theme}
+        questions={form.questions}
+        onClose={() => setA11yOpen(false)}
+      />
+
+      {/* Version History Modal */}
+      <VersionHistoryModal
+        open={versionHistoryOpen}
+        formId={form.id}
+        onClose={() => setVersionHistoryOpen(false)}
+        onRestored={(restored) => {
+          setForm(restored);
+          if (restored.questions[0]) {
+            setSelection({ kind: "question", id: restored.questions[0].id });
+          }
+        }}
+      />
 
       {/* Language Modal */}
       {langOpen && (
@@ -1426,91 +1413,180 @@ function BuilderContent() {
       )}
 
       {/* Form Settings Modal */}
-      {settingsOpen && (
+      <FormSettingsModal
+        open={settingsOpen}
+        form={form}
+        onClose={() => setSettingsOpen(false)}
+        onSave={(themePatch) => handleUpdateTheme(themePatch)}
+      />
+
+      {/* Mode Setup Modal (Lead Qualification / Knowledge Quiz / Match Quiz) */}
+      {modeSetupModal && modeSetupModal !== "universal" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#29252B]/60 p-4 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E5E5]">
-              <h2 className="text-[15px] font-semibold">Form settings</h2>
+          <div className="w-full max-w-[680px] rounded-[16px] bg-white p-6 shadow-2xl text-[#29252B]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EFEFEF]">
+              <span className="text-[12px] font-medium text-[#666666] uppercase tracking-wider">
+                {modeSetupModal === "lead_qualification"
+                  ? "Lead qualification mode"
+                  : modeSetupModal === "knowledge_quiz"
+                  ? "Knowledge quiz mode"
+                  : "Match quiz mode"}
+              </span>
               <button
                 type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="rounded p-1 text-[#666666]"
+                onClick={() => setModeSetupModal(null)}
+                className="rounded p-1 text-[#666666] hover:bg-[#F3F3F3]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-4 space-y-3 text-[13px]">
-              <div>
-                <label className="block text-[12px] text-[#666666] mb-1">
-                  Form description
-                </label>
-                <input
-                  type="text"
-                  value={form.description}
-                  onChange={(e) =>
-                    scheduleAutosave({ ...form, description: e.target.value })
-                  }
-                  className="w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[12px] text-[#666666] mb-1">
-                    Max responses
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="Unlimited"
-                    value={form.theme.maxResponses ?? ""}
-                    onChange={(e) => {
-                      const val = e.target.value ? Number(e.target.value) : null;
-                      handleUpdateTheme({ maxResponses: val });
+
+            <div className="mt-5 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-6 space-y-3">
+                <h2 className="text-[22px] font-normal tracking-tight">
+                  {modeSetupModal === "lead_qualification"
+                    ? "Lead qualification"
+                    : modeSetupModal === "knowledge_quiz"
+                    ? "Knowledge quiz"
+                    : "Match quiz"}
+                </h2>
+                <p className="text-[13px] leading-relaxed text-[#555555]">
+                  {modeSetupModal === "lead_qualification"
+                    ? "Generate questions and lead scoring with AI. Identify and find out which potential customers are the best match for your business."
+                    : modeSetupModal === "knowledge_quiz"
+                    ? "Create scored quiz questions with correct answers and instant score calculation."
+                    : "Generate questions and matching rules to personalize results and endings for your customers."}
+                </p>
+                <div className="pt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q1 = createDefaultQuestion("multiple_choice");
+                      const q2 = createDefaultQuestion("email");
+                      if (modeSetupModal === "lead_qualification") {
+                        q1.title = "What is your monthly team budget?";
+                        q1.options = ["Less than $50", "$50–$100", "$100+"];
+                        q1.calculations = [
+                          { answer: "$100+", operation: "add", amount: "50" },
+                          { answer: "$50–$100", operation: "add", amount: "25" },
+                        ];
+                        q2.title = "What is your business email?";
+                      } else if (modeSetupModal === "knowledge_quiz") {
+                        q1.title = "Which protocol does FormField MCP expose?";
+                        q1.options = ["JSON-RPC 2.0", "SOAP XML", "FTP"];
+                        q1.calculations = [
+                          { answer: "JSON-RPC 2.0", operation: "add", amount: "10" },
+                        ];
+                        q2.title = "Enter your email for your score report";
+                      } else {
+                        q1.title = "Which tier fits your workflow best?";
+                        q1.options = ["Gold", "Silver"];
+                        q1.calculations = [
+                          { answer: "Gold", operation: "add", amount: "100" },
+                          { answer: "Silver", operation: "add", amount: "50" },
+                        ];
+                        q2.title = "Where should we send your personalized match?";
+                      }
+                      const nextQs = [...form.questions, q1, q2];
+                      scheduleAutosave({
+                        ...form,
+                        questions: nextQs,
+                        theme: { ...form.theme, formMode: modeSetupModal },
+                      });
+                      setSelection({ kind: "question", id: q1.id });
+                      setModeSetupModal(null);
                     }}
-                    className="w-full rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[12px] text-[#666666] mb-1">
-                    Close date
-                  </label>
-                  <input
-                    type="date"
-                    value={form.theme.closeDate || ""}
-                    onChange={(e) =>
-                      handleUpdateTheme({ closeDate: e.target.value })
-                    }
-                    className="w-full rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px]"
-                  />
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#29252B] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#3B323F]"
+                  >
+                    <span>
+                      {modeSetupModal === "lead_qualification"
+                        ? "Set up lead qualification"
+                        : modeSetupModal === "knowledge_quiz"
+                        ? "Set up knowledge quiz"
+                        : "Set up recommendation quiz"}
+                    </span>
+                  </button>
+                  {modeSetupModal === "match_quiz" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const q1 = createDefaultQuestion("multiple_choice");
+                        q1.title = "How do you prefer to build workflows?";
+                        q1.options = ["Visual & Fast", "Automated & Data-driven"];
+                        q1.calculations = [
+                          { answer: "Visual & Fast", operation: "add", amount: "10" },
+                          { answer: "Automated & Data-driven", operation: "add", amount: "20" },
+                        ];
+                        const nextQs = [...form.questions, q1];
+                        scheduleAutosave({
+                          ...form,
+                          questions: nextQs,
+                          theme: { ...form.theme, formMode: "match_quiz" },
+                        });
+                        setSelection({ kind: "question", id: q1.id });
+                        setModeSetupModal(null);
+                      }}
+                      className="rounded-[8px] border border-[#E5E5E5] bg-[#F7F7F8] px-3.5 py-2 text-[12.5px] font-medium text-[#29252B] hover:bg-[#EFEFEF]"
+                    >
+                      Set up personality quiz
+                    </button>
+                  )}
                 </div>
               </div>
-              <div>
-                <label className="block text-[12px] text-[#666666] mb-1">
-                  Closed form message
-                </label>
-                <input
-                  type="text"
-                  placeholder="This form is no longer accepting responses."
-                  value={form.theme.closedMessage || ""}
-                  onChange={(e) =>
-                    handleUpdateTheme({ closedMessage: e.target.value })
-                  }
-                  className="w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12.5px]"
-                />
-              </div>
-              <div className="text-[12px] text-[#666666]">
-                Public URL:{" "}
-                <Link
-                  href={`/f/${form.slug}`}
-                  target="_blank"
-                  className="underline text-[#29252B]"
-                >
-                  /f/{form.slug}
-                </Link>
+
+              <div
+                className={`md:col-span-6 rounded-[14px] p-5 space-y-3 ${
+                  modeSetupModal === "match_quiz"
+                    ? "bg-[#C9E1F8]"
+                    : "bg-[#EAD3FA]"
+                }`}
+              >
+                <div className="rounded-[8px] bg-white px-3.5 py-2 text-[12px] font-medium shadow-xs">
+                  {modeSetupModal === "lead_qualification"
+                    ? "Generating lead scores..."
+                    : modeSetupModal === "knowledge_quiz"
+                    ? "Scoring correct answers..."
+                    : "Generate matching rules"}
+                </div>
+                <div className="rounded-[10px] bg-white p-3 space-y-2 shadow-xs text-[11.5px]">
+                  <span
+                    className={`inline-block rounded px-2 py-0.5 text-[10px] font-semibold ${
+                      modeSetupModal === "match_quiz"
+                        ? "bg-[#D8ECFF] text-[#1D4ED8]"
+                        : "bg-[#F3E8FF] text-[#6B21A8]"
+                    }`}
+                  >
+                    IF THE ANSWER IS:
+                  </span>
+                  <div className="rounded border border-[#8F43EE]/50 px-2.5 py-1.5 font-medium">
+                    A · {modeSetupModal === "match_quiz" ? "Gold" : "Less than 50"}
+                  </div>
+                  <div className="rounded border border-[#E5E5E5] px-2.5 py-1.5 text-[#666666]">
+                    B · {modeSetupModal === "match_quiz" ? "Silver" : "50–100"}
+                  </div>
+                </div>
+                <div className="rounded-[10px] bg-white p-3 shadow-xs text-[12px]">
+                  <span
+                    className={`inline-block rounded px-2 py-0.5 text-[10px] font-semibold mb-1.5 ${
+                      modeSetupModal === "match_quiz"
+                        ? "bg-[#D8ECFF] text-[#1D4ED8]"
+                        : "bg-[#F3E8FF] text-[#6B21A8]"
+                    }`}
+                  >
+                    THEN
+                  </span>
+                  <p className="font-medium">
+                    {modeSetupModal === "lead_qualification"
+                      ? "High priority lead"
+                      : modeSetupModal === "knowledge_quiz"
+                      ? "+10 Quiz points"
+                      : "Show gold"}
+                  </p>
+                </div>
               </div>
             </div>
           </div>

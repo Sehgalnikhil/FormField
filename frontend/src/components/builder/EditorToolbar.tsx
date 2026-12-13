@@ -13,6 +13,7 @@ import {
   Users,
   PanelRight,
   Undo2,
+  History,
 } from "lucide-react";
 import { QuestionType } from "@/lib/api";
 import { AddContentMenu } from "./AddContentMenu";
@@ -31,6 +32,7 @@ interface EditorToolbarProps {
   onOpenDesign: () => void;
   onOpenPreview: () => void;
   onOpenAccessibility: () => void;
+  onOpenVersionHistory?: () => void;
   onOpenLanguage: () => void;
   onOpenSettings: () => void;
   onOpenContactsSync?: () => void;
@@ -49,6 +51,7 @@ export function EditorToolbar({
   onOpenDesign,
   onOpenPreview,
   onOpenAccessibility,
+  onOpenVersionHistory,
   onOpenLanguage,
   onOpenSettings,
   onOpenContactsSync,
@@ -153,6 +156,18 @@ export function EditorToolbar({
         >
           <Accessibility className="h-4 w-4" />
         </button>
+
+        {onOpenVersionHistory && (
+          <button
+            type="button"
+            onClick={onOpenVersionHistory}
+            title="Version history"
+            aria-label="Version history"
+            className="hidden sm:inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B] transition-colors"
+          >
+            <History className="h-4 w-4" />
+          </button>
+        )}
 
         <button
           type="button"

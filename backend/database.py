@@ -186,6 +186,20 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 token TEXT NOT NULL UNIQUE,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS form_versions (
+                id TEXT PRIMARY KEY,
+                form_id TEXT NOT NULL,
+                version_num INTEGER NOT NULL,
+                label TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                theme TEXT NOT NULL,
+                questions TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_form_versions_form_id ON form_versions(form_id);
             """
         )
         conn.commit()

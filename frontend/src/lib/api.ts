@@ -91,6 +91,18 @@ export interface PageRecord {
   embeddedForm?: FormRecord | null;
 }
 
+export interface FormVersionRecord {
+  id: string;
+  formId: string;
+  versionNum: number;
+  label: string;
+  title: string;
+  description: string;
+  theme: FormTheme;
+  questions: QuestionItem[];
+  createdAt: string;
+}
+
 export interface WorkspaceInviteRecord {
   id: string;
   workspaceName: string;
@@ -145,6 +157,11 @@ export interface FormTheme {
   webhookUrl?: string;
   layoutMode?: "universal" | "classic" | "card";
   syncToContacts?: boolean;
+  showBranding?: boolean;
+  showNavigationArrows?: boolean;
+  showProgressBar?: boolean;
+  formMode?: "universal" | "lead_qualification" | "knowledge_quiz" | "match_quiz";
+  language?: string;
 }
 
 export interface FormAnalytics {
@@ -450,5 +467,16 @@ export const api = {
   deleteWorkspaceInvite: (id: string) =>
     request<{ deleted: boolean; id: string }>(`/api/workspace/invites/${id}`, {
       method: "DELETE",
+    }),
+  listFormVersions: (formId: string) =>
+    request<FormVersionRecord[]>(`/api/forms/${formId}/versions`),
+  createFormVersion: (formId: string) =>
+    request<{ id: string; formId: string; versionNum: number; label: string; createdAt: string }>(
+      `/api/forms/${formId}/versions`,
+      { method: "POST" }
+    ),
+  restoreFormVersion: (formId: string, versionId: string) =>
+    request<FormRecord>(`/api/forms/${formId}/versions/${versionId}/restore`, {
+      method: "POST",
     }),
 };

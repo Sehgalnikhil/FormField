@@ -142,6 +142,11 @@ class FormTheme(BaseModel):
     webhookUrl: str = ""
     layoutMode: Literal["universal", "classic", "card"] = "universal"
     syncToContacts: bool = True
+    showBranding: bool = True
+    showNavigationArrows: bool = True
+    showProgressBar: bool = True
+    formMode: Literal["universal", "lead_qualification", "knowledge_quiz", "match_quiz"] = "universal"
+    language: str = "English"
 
 
 class FormCreate(BaseModel):
@@ -477,7 +482,137 @@ def update_form(form_id: str, payload: FormUpdate):
 
 @app.post("/api/forms/{form_id}/publish")
 def publish_form(form_id: str):
-    return update_form(form_id, FormUpdate(status="published"))
+    res = update_form(form_id, FormUpdate(status="published"))
+    conn = get_connection()
+    try:
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM form_versions WHERE form_id = ?", (form_id,)
+        ).fetchone()[0]
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT INTO form_versions (id, form_id, version_num, label, title, description, theme, questions, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                f"ver-{uuid.uuid4().hex[:8]}",
+                form_id,
+                cnt + 1,
+                f"Published v{cnt + 1}",
+                res["title"],
+                res["description"],
+                json.dumps(res["theme"]),
+                json.dumps(res["questions"]),
+                now,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return res
+
+
+@app.get("/api/forms/{form_id}/versions")
+def list_form_versions(form_id: str):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM form_versions WHERE form_id = ? ORDER BY version_num DESC",
+            (form_id,),
+        ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "formId": r["form_id"],
+                "versionNum": r["version_num"],
+                "label": r["label"],
+                "title": r["title"],
+                "description": r["description"],
+                "theme": json.loads(r["theme"]),
+                "questions": json.loads(r["questions"]),
+                "createdAt": r["created_at"],
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+@app.post("/api/forms/{form_id}/versions", status_code=201)
+def create_form_version(form_id: str):
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM forms WHERE id = ?", (form_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Form not found")
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM form_versions WHERE form_id = ?", (form_id,)
+        ).fetchone()[0]
+        now = datetime.now(timezone.utc).isoformat()
+        vid = f"ver-{uuid.uuid4().hex[:8]}"
+        label = f"Snapshot v{cnt + 1}"
+        conn.execute(
+            """
+            INSERT INTO form_versions (id, form_id, version_num, label, title, description, theme, questions, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                vid,
+                form_id,
+                cnt + 1,
+                label,
+                row["title"],
+                row["description"],
+                row["theme"],
+                row["questions"],
+                now,
+            ),
+        )
+        conn.commit()
+        return {
+            "id": vid,
+            "formId": form_id,
+            "versionNum": cnt + 1,
+            "label": label,
+            "createdAt": now,
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/forms/{form_id}/versions/{version_id}/restore")
+def restore_form_version(form_id: str, version_id: str):
+    conn = get_connection()
+    try:
+        ver = conn.execute(
+            "SELECT * FROM form_versions WHERE id = ? AND form_id = ?",
+            (version_id, form_id),
+        ).fetchone()
+        if not ver:
+            raise HTTPException(status_code=404, detail="Version not found")
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            UPDATE forms
+            SET title = ?, description = ?, theme = ?, questions = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (ver["title"], ver["description"], ver["theme"], ver["questions"], now, form_id),
+        )
+        conn.commit()
+        row = conn.execute(
+            """
+            SELECT f.*, COUNT(r.id) as resp_count
+            FROM forms f
+            LEFT JOIN responses r ON r.form_id = f.id AND COALESCE(r.is_partial, 0) = 0
+            WHERE f.id = ?
+            GROUP BY f.id
+            """,
+            (form_id,),
+        ).fetchone()
+        return row_to_form(row, row["resp_count"])
+    finally:
+        conn.close()
 
 
 @app.post("/api/forms/{form_id}/duplicate", status_code=201)

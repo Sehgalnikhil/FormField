@@ -654,15 +654,17 @@ function PublicFormContent() {
       />
 
       {/* Top 240Hz GPU-Composited Progress Bar */}
-      <div className="relative z-20 w-full h-[4px] bg-current/10 overflow-hidden">
-        <div
-          className="h-full w-full origin-left will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{
-            transform: `scaleX(${submitted ? 1 : onWelcome ? 0 : progress})`,
-            backgroundColor: accent,
-          }}
-        />
-      </div>
+      {form.theme.showProgressBar !== false && (
+        <div className="relative z-20 w-full h-[4px] bg-current/10 overflow-hidden">
+          <div
+            className="h-full w-full origin-left will-change-transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              transform: `scaleX(${submitted ? 1 : onWelcome ? 0 : progress})`,
+              backgroundColor: accent,
+            }}
+          />
+        </div>
+      )}
 
       {/* Minimal Header */}
       <header className="relative z-20 flex items-center justify-between px-6 sm:px-10 py-5">
@@ -1734,29 +1736,35 @@ function PublicFormContent() {
       {/* Bottom Step Controls + Powered by Formfield */}
       {!submitted && !onWelcome && layoutMode !== "classic" && (
         <footer className="relative z-20 flex items-center justify-between px-6 sm:px-10 py-5">
-          <span className="text-[11.5px] opacity-60">
-            Powered by <strong>Formfield</strong>
-          </span>
-          <div className="inline-flex overflow-hidden rounded-[9px] border border-current/25 bg-current/[0.04] backdrop-blur-sm">
-            <button
-              type="button"
-              disabled={step === 0}
-              onClick={handlePrev}
-              aria-label="Previous question"
-              className="p-2 hover:bg-current/15 disabled:opacity-30 transition-colors"
-            >
-              <ChevronUp className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              disabled={step >= questions.length - 1}
-              onClick={handleNext}
-              aria-label="Next question"
-              className="p-2 border-l border-current/25 hover:bg-current/15 disabled:opacity-30 transition-colors"
-            >
-              <ChevronDown className="h-4 w-4" />
-            </button>
-          </div>
+          {form.theme.showBranding !== false ? (
+            <span className="text-[11.5px] opacity-60">
+              Powered by <strong>Formfield</strong>
+            </span>
+          ) : (
+            <span />
+          )}
+          {form.theme.showNavigationArrows !== false && (
+            <div className="inline-flex overflow-hidden rounded-[9px] border border-current/25 bg-current/[0.04] backdrop-blur-sm">
+              <button
+                type="button"
+                disabled={step === 0}
+                onClick={handlePrev}
+                aria-label="Previous question"
+                className="p-2 hover:bg-current/15 disabled:opacity-30 transition-colors"
+              >
+                <ChevronUp className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={step >= questions.length - 1}
+                onClick={handleNext}
+                aria-label="Next question"
+                className="p-2 border-l border-current/25 hover:bg-current/15 disabled:opacity-30 transition-colors"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </footer>
       )}
     </div>

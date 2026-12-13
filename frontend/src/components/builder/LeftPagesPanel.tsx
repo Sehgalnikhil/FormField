@@ -252,15 +252,21 @@ function SortableQuestionRow({
 }
 
 export type LayoutMode = "universal" | "classic" | "card";
+export type FormMode = "universal" | "lead_qualification" | "knowledge_quiz" | "match_quiz";
 
 const LAYOUT_MODE_OPTIONS: Array<{
-  id: LayoutMode;
+  id: string;
   label: string;
   desc: string;
+  layoutMode?: LayoutMode;
+  formMode?: FormMode;
 }> = [
-  { id: "universal", label: "Universal mode", desc: "One question at a time" },
-  { id: "classic", label: "Classic mode", desc: "All questions on one page" },
-  { id: "card", label: "Card mode", desc: "Elevated card per question" },
+  { id: "universal", label: "Universal mode", desc: "Create any form.", layoutMode: "universal", formMode: "universal" },
+  { id: "lead_qualification", label: "Lead qualification mode", desc: "Score and prioritize leads.", layoutMode: "universal", formMode: "lead_qualification" },
+  { id: "knowledge_quiz", label: "Knowledge quiz mode", desc: "Set correct answers.", layoutMode: "universal", formMode: "knowledge_quiz" },
+  { id: "match_quiz", label: "Match quiz mode", desc: "Assign answers to endings.", layoutMode: "universal", formMode: "match_quiz" },
+  { id: "classic", label: "Classic mode", desc: "All questions on one page.", layoutMode: "classic", formMode: "universal" },
+  { id: "card", label: "Card mode", desc: "Elevated card per question.", layoutMode: "card", formMode: "universal" },
 ];
 
 interface LeftPagesPanelProps {
@@ -268,7 +274,9 @@ interface LeftPagesPanelProps {
   selection: EditorSelection;
   welcomeEnabled: boolean;
   layoutMode?: LayoutMode;
+  formMode?: FormMode;
   onChangeLayoutMode?: (mode: LayoutMode) => void;
+  onChangeFormMode?: (mode: FormMode) => void;
   onSelect: (sel: EditorSelection) => void;
   onAddQuestion: (type: QuestionType) => void;
   onOpenAddModal?: () => void;
@@ -286,7 +294,9 @@ export function LeftPagesPanel({
   selection,
   welcomeEnabled,
   layoutMode = "universal",
+  formMode = "universal",
   onChangeLayoutMode,
+  onChangeFormMode,
   onSelect,
   onAddQuestion,
   onOpenAddModal,
@@ -301,8 +311,10 @@ export function LeftPagesPanel({
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const activeModeId =
+    formMode && formMode !== "universal" ? formMode : layoutMode;
   const activeModeOption =
-    LAYOUT_MODE_OPTIONS.find((m) => m.id === layoutMode) || LAYOUT_MODE_OPTIONS[0];
+    LAYOUT_MODE_OPTIONS.find((m) => m.id === activeModeId) || LAYOUT_MODE_OPTIONS[0];
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -335,23 +347,24 @@ export function LeftPagesPanel({
         </button>
 
         {modeMenuOpen && (
-          <div className="absolute left-0 top-[48px] z-30 w-full rounded-[10px] border border-[#E5E5E5] bg-white p-1 shadow-lg text-[12.5px]">
+          <div className="absolute left-0 top-[48px] z-30 w-[240px] rounded-[10px] border border-[#E5E5E5] bg-white p-1.5 shadow-xl text-[12.5px]">
             {LAYOUT_MODE_OPTIONS.map((m) => {
-              const selected = m.id === layoutMode;
+              const selected = m.id === activeModeId;
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => {
-                    onChangeLayoutMode?.(m.id);
+                    if (m.layoutMode) onChangeLayoutMode?.(m.layoutMode);
+                    if (m.formMode) onChangeFormMode?.(m.formMode);
                     setModeMenuOpen(false);
                   }}
-                  className={`w-full rounded-[6px] px-2.5 py-1.5 text-left transition-colors ${
+                  className={`w-full rounded-[7px] px-2.5 py-2 text-left transition-colors ${
                     selected ? "bg-[#F3F0F5] font-medium text-[#29252B]" : "hover:bg-[#F6F6F6]"
                   }`}
                 >
                   <div>{m.label}</div>
-                  <div className="text-[10.5px] font-normal text-[#66636A]">{m.desc}</div>
+                  <div className="text-[11px] font-normal text-[#66636A]">{m.desc}</div>
                 </button>
               );
             })}
