@@ -200,6 +200,36 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS idx_form_versions_form_id ON form_versions(form_id);
+
+            CREATE TABLE IF NOT EXISTS questions (
+                id TEXT NOT NULL,
+                form_id TEXT NOT NULL,
+                parent_id TEXT NOT NULL DEFAULT '',
+                position INTEGER NOT NULL DEFAULT 0,
+                type TEXT NOT NULL,
+                variant TEXT NOT NULL DEFAULT '',
+                title TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                required INTEGER NOT NULL DEFAULT 0,
+                options TEXT NOT NULL DEFAULT '[]',
+                config TEXT NOT NULL DEFAULT '{}',
+                PRIMARY KEY (form_id, id),
+                FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_questions_form_pos ON questions(form_id, position);
+
+            CREATE TABLE IF NOT EXISTS answers (
+                id TEXT PRIMARY KEY,
+                response_id TEXT NOT NULL,
+                form_id TEXT NOT NULL,
+                question_id TEXT NOT NULL,
+                value TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (response_id) REFERENCES responses(id) ON DELETE CASCADE,
+                FOREIGN KEY (form_id) REFERENCES forms(id) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS idx_answers_response_id ON answers(response_id);
+            CREATE INDEX IF NOT EXISTS idx_answers_form_question ON answers(form_id, question_id);
             """
         )
         conn.commit()
@@ -211,6 +241,123 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 conn.execute("ALTER TABLE responses ADD COLUMN session_id TEXT NOT NULL DEFAULT ''")
         seed_if_empty(conn)
         ensure_contact_sales_form(conn)
+        backfill_normalized_relations(conn)
+
+
+def sync_form_questions(conn: sqlite3.Connection, form_id: str, questions_data: Any) -> None:
+    if isinstance(questions_data, str):
+        try:
+            questions_list = json.loads(questions_data or "[]")
+        except Exception:
+            questions_list = []
+    else:
+        questions_list = list(questions_data or [])
+
+    conn.execute("DELETE FROM questions WHERE form_id = ?", (form_id,))
+    rows: List[tuple] = []
+    pos = 0
+    for q in questions_list:
+        if not isinstance(q, dict):
+            continue
+        qid = str(q.get("id") or f"q-{pos}")
+        config = {
+            k: v
+            for k, v in q.items()
+            if k not in ("id", "type", "variant", "title", "description", "required", "options", "children")
+        }
+        rows.append(
+            (
+                qid,
+                form_id,
+                "",
+                pos,
+                str(q.get("type") or "short_text"),
+                str(q.get("variant") or ""),
+                str(q.get("title") or ""),
+                str(q.get("description") or ""),
+                1 if q.get("required") else 0,
+                json.dumps(q.get("options") or []),
+                json.dumps(config),
+            )
+        )
+        pos += 1
+        for child in q.get("children") or []:
+            if not isinstance(child, dict):
+                continue
+            cid = str(child.get("id") or f"q-{pos}")
+            c_config = {
+                k: v
+                for k, v in child.items()
+                if k not in ("id", "type", "variant", "title", "description", "required", "options", "children")
+            }
+            rows.append(
+                (
+                    cid,
+                    form_id,
+                    qid,
+                    pos,
+                    str(child.get("type") or "short_text"),
+                    str(child.get("variant") or ""),
+                    str(child.get("title") or ""),
+                    str(child.get("description") or ""),
+                    1 if child.get("required") else 0,
+                    json.dumps(child.get("options") or []),
+                    json.dumps(c_config),
+                )
+            )
+            pos += 1
+    if rows:
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO questions
+            (id, form_id, parent_id, position, type, variant, title, description, required, options, config)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+
+
+def sync_response_answers(
+    conn: sqlite3.Connection,
+    response_id: str,
+    form_id: str,
+    answers_data: Any,
+    created_at: str = "",
+) -> None:
+    if isinstance(answers_data, str):
+        try:
+            ans_dict = json.loads(answers_data or "{}")
+        except Exception:
+            ans_dict = {}
+    else:
+        ans_dict = dict(answers_data or {})
+
+    ts = created_at or datetime.now(timezone.utc).isoformat()
+    conn.execute("DELETE FROM answers WHERE response_id = ?", (response_id,))
+    rows = []
+    for qid, val in ans_dict.items():
+        val_str = json.dumps(val) if isinstance(val, (dict, list)) else str(val if val is not None else "")
+        rows.append((f"{response_id}:{qid}", response_id, form_id, str(qid), val_str, ts))
+    if rows:
+        conn.executemany(
+            """
+            INSERT OR REPLACE INTO answers (id, response_id, form_id, question_id, value, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+
+
+def backfill_normalized_relations(conn: sqlite3.Connection) -> None:
+    q_count = conn.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
+    if q_count == 0:
+        for f in conn.execute("SELECT id, questions FROM forms").fetchall():
+            sync_form_questions(conn, f["id"], f["questions"])
+    a_count = conn.execute("SELECT COUNT(*) FROM answers").fetchone()[0]
+    if a_count == 0:
+        for r in conn.execute("SELECT id, form_id, answers, submitted_at FROM responses").fetchall():
+            sync_response_answers(conn, r["id"], r["form_id"], r["answers"], r["submitted_at"])
+    conn.commit()
 
 
 def ensure_contact_sales_form(conn: sqlite3.Connection) -> None:

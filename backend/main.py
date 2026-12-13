@@ -16,7 +16,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from database import get_connection, get_db_mode, init_db
+from database import (
+    get_connection,
+    get_db_mode,
+    init_db,
+    sync_form_questions,
+    sync_response_answers,
+)
 from ai_engine import copilot_edit_form, generate_form_spec
 from libsql_adapter import LibSQLIntegrityError
 from storage import (
@@ -307,6 +313,7 @@ def create_form(payload: FormCreate):
                 now,
             ),
         )
+        sync_form_questions(conn, form_id, questions_json)
         conn.commit()
         row = conn.execute("SELECT * FROM forms WHERE id = ?", (form_id,)).fetchone()
         return row_to_form(row, 0)
@@ -468,6 +475,7 @@ def update_form(form_id: str, payload: FormUpdate):
                 """,
                 (title, description, slug, theme, status, questions, now, form_id),
             )
+            sync_form_questions(conn, form_id, questions)
             conn.commit()
         except (sqlite3.IntegrityError, LibSQLIntegrityError):
             raise HTTPException(status_code=409, detail="A form with that URL slug already exists.")
@@ -605,6 +613,7 @@ def restore_form_version(form_id: str, version_id: str):
             """,
             (ver["title"], ver["description"], ver["theme"], ver["questions"], now, form_id),
         )
+        sync_form_questions(conn, form_id, ver["questions"])
         conn.commit()
         row = conn.execute(
             """
@@ -689,6 +698,7 @@ def duplicate_form(form_id: str):
                 now,
             ),
         )
+        sync_form_questions(conn, new_id, remapped_questions)
         conn.commit()
         row = conn.execute("SELECT * FROM forms WHERE id = ?", (new_id,)).fetchone()
         return row_to_form(row, 0)
@@ -1123,6 +1133,7 @@ def save_partial_response(slug: str, payload: ResponseSubmit):
                 """,
                 (rid, form["id"], json.dumps(payload.answers or {}), now, sid),
             )
+        sync_response_answers(conn, rid, form["id"], payload.answers or {}, now)
         conn.commit()
         return {"id": rid, "saved": True}
     finally:
@@ -1279,6 +1290,8 @@ def submit_response(slug: str, payload: ResponseSubmit):
             "INSERT INTO responses (id, form_id, answers, submitted_at, is_partial, session_id) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT(id) DO NOTHING",
             (resp_id, form["id"], json.dumps(answers), now, payload.sessionId or ""),
         )
+        if inserted.rowcount > 0:
+            sync_response_answers(conn, resp_id, form["id"], answers, now)
 
         if inserted.rowcount == 0:
             receipt = previous_receipt()

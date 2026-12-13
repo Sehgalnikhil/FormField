@@ -511,6 +511,21 @@ export function RightSettingsPanel({
               onChange={(val) => updateActive({ required: val })}
             />
 
+            {/* Description / Help text */}
+            <div className="pt-1 pb-1">
+              <label className="block text-[11.5px] font-medium text-[#666666] mb-1">
+                Help text (description)
+              </label>
+              <textarea
+                rows={2}
+                value={activeItem.description || ""}
+                onChange={(e) => updateActive({ description: e.target.value })}
+                placeholder="Optional instructions or help text..."
+                aria-label="Help text"
+                className="w-full resize-none rounded-[6px] border border-[#E5E5E5] bg-white px-2 py-1.5 text-[12px] text-[#29252B] placeholder:text-[#8E8A94] focus:border-[#6D28D9] focus:outline-none"
+              />
+            </div>
+
             {/* Short Text / Long Text / Email / Phone / Website properties */}
             {(activeItem.type === "short_text" ||
               activeItem.type === "long_text" ||
