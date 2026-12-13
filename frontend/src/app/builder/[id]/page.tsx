@@ -4,7 +4,6 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Loader2,
   X,
@@ -12,11 +11,8 @@ import {
   Smartphone,
   ArrowRight,
   Check,
-  Copy,
   GitBranch,
   Send,
-  Sparkles,
-  ExternalLink,
   RotateCcw,
 } from "lucide-react";
 import {
@@ -50,6 +46,8 @@ import {
 } from "@/components/builder/BuilderToolsModals";
 import { BuilderCopilotSidebar } from "@/components/builder/BuilderCopilotSidebar";
 import { FormMode } from "@/components/builder/LeftPagesPanel";
+import { ShareModal } from "@/components/builder/ShareModal";
+import { ShareConnectView } from "@/components/builder/ShareConnectView";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
   enabled: false,
@@ -107,7 +105,6 @@ function BuilderContent() {
   const [infoModal, setInfoModal] = useState<{ title: string; body: string } | null>(
     null
   );
-  const [copiedCode, setCopiedCode] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [saveState, setSaveState] = useState<
@@ -128,11 +125,9 @@ function BuilderContent() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [logicModalOpen, setLogicModalOpen] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
-  const [publishCopied, setPublishCopied] = useState(false);
   const [copilotPrompt, setCopilotPrompt] = useState("");
   const [canUndo, setCanUndo] = useState(false);
   const pastFormsRef = useRef<FormRecord[]>([]);
-  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     const t = window.setTimeout(() => setSession(demoAuth.getSession()), 0);
@@ -424,7 +419,6 @@ function BuilderContent() {
     const nextStatus = form.status === "published" ? "draft" : "published";
     const ok = await flushSave(nextStatus);
     if (ok && nextStatus === "published") {
-      setPublishCopied(false);
       setPublishModalOpen(true);
     }
   };
@@ -443,7 +437,6 @@ function BuilderContent() {
     if (form.status !== "published") {
       await handlePublishToggle();
     } else {
-      setPublishCopied(false);
       setPublishModalOpen(true);
     }
   };
@@ -898,91 +891,17 @@ function BuilderContent() {
           </div>
         </main>
       ) : (
-        <main className="flex-1 overflow-y-auto bg-[#F6F6F6] p-6 sm:p-10">
-          <div className="mx-auto max-w-2xl rounded-[12px] border border-[#E5E5E5] bg-white p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-medium text-[#29252B]">
-                Share &amp; Connect
-              </h2>
-              <button
-                type="button"
-                onClick={() => setActiveTopTab("content")}
-                className="rounded-[8px] bg-[#3C323F] px-3.5 py-1.5 text-[12px] font-medium text-white"
-              >
-                Back to Content
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-[12px] font-medium text-[#666666] mb-1.5">
-                Public Respondent URL
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={publicUrl}
-                  className="flex-1 rounded-[7px] border border-[#E5E5E5] bg-[#FAFAFA] px-3 py-2 text-[13px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(publicUrl);
-                    setCopiedCode(true);
-                    setTimeout(() => setCopiedCode(false), 1800);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3.5 py-2 text-[12px] font-medium text-white"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>{copiedCode ? "Copied" : "Copy"}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="border-t border-[#EFEFEF] pt-4">
-              <label className="block text-[12px] font-medium text-[#666666] mb-1">
-                Webhook URL (Live HTTP POST on submit)
-              </label>
-              <p className="text-[11.5px] text-[#888888] mb-2">
-                Dispatches a JSON payload with formId, responseId, and answers whenever a respondent submits.
-              </p>
-              <input
-                type="url"
-                value={form.theme.webhookUrl || ""}
-                onChange={(e) =>
-                  handleUpdateTheme({ webhookUrl: e.target.value })
-                }
-                placeholder="https://your-endpoint.example.com/webhook"
-                className="w-full rounded-[8px] border border-[#E5E5E5] bg-white px-3 py-2 text-[12.5px] focus:border-[#3C323F] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[12px] font-medium text-[#666666] mb-1.5">
-                Embed Snippet
-              </label>
-              <pre className="rounded-[8px] border border-[#E5E5E5] bg-[#FAFAFA] p-3 text-[11.5px] overflow-x-auto text-[#29252B]">
-                {`<iframe src="${publicUrl}" width="100%" height="560" style="border:0;"></iframe>`}
-              </pre>
-            </div>
-
-            <div className="pt-2 flex gap-3">
-              <Link
-                href={`/f/${form.slug}`}
-                target="_blank"
-                className="rounded-[7px] border border-[#E5E5E5] px-4 py-2 text-[12.5px] font-medium hover:bg-[#F6F6F6]"
-              >
-                Open Live Form →
-              </Link>
-              <Link
-                href={`/results/${form.id}`}
-                className="rounded-[7px] border border-[#E5E5E5] px-4 py-2 text-[12.5px] font-medium hover:bg-[#F6F6F6]"
-              >
-                View Results →
-              </Link>
-            </div>
-          </div>
-        </main>
+        <ShareConnectView
+          formId={form.id}
+          formTitle={form.title}
+          slug={form.slug}
+          status={form.status}
+          publicUrl={publicUrl}
+          webhookUrl={form.theme.webhookUrl || ""}
+          onUpdateWebhookUrl={(url) => handleUpdateTheme({ webhookUrl: url })}
+          onPublishForm={handlePublishToggle}
+          onBackToContent={() => setActiveTopTab("content")}
+        />
       )}
 
       {/* Design Drawer */}
@@ -1821,140 +1740,15 @@ function BuilderContent() {
         }
       />
 
-      {/* Publish Celebration & Unique Public Link Modal */}
-      <AnimatePresence>
-        {publishModalOpen && (
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reducedMotion ? undefined : { opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#29252B]/60 p-4 backdrop-blur-[2px]"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Form published"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setPublishModalOpen(false);
-            }}
-          >
-            <motion.div
-              initial={
-                reducedMotion
-                  ? false
-                  : { opacity: 0, scale: 0.92, x: 48 }
-              }
-              animate={{ opacity: 1, scale: 1, x: 0 }}
-              exit={
-                reducedMotion
-                  ? undefined
-                  : { opacity: 0, scale: 0.94, x: -32 }
-              }
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-full max-w-[460px] overflow-hidden rounded-[18px] border border-[#FBCFE8] bg-white shadow-[0_24px_60px_rgba(236,72,153,0.22)]"
-            >
-              {/* Pink Right-to-Left Animated Sweep Banner */}
-              <div className="relative h-[108px] overflow-hidden bg-gradient-to-l from-[#EC4899] via-[#F472B6] to-[#BE185D] px-6 flex items-center justify-between text-white">
-                {!reducedMotion && (
-                  <motion.div
-                    aria-hidden="true"
-                    initial={{ x: "100%" }}
-                    animate={{ x: "-100%" }}
-                    transition={{
-                      repeat: Infinity,
-                      duration: 2.6,
-                      ease: "linear",
-                    }}
-                    className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-l from-transparent via-white/35 to-transparent skew-x-[-20deg]"
-                  />
-                )}
-                <div className="relative z-10 flex items-center gap-3">
-                  <motion.span
-                    initial={reducedMotion ? false : { scale: 0.5, rotate: -15 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 280, damping: 18 }}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30"
-                  >
-                    <Sparkles className="h-5 w-5 text-white" />
-                  </motion.span>
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
-                      Published &amp; Live
-                    </p>
-                    <h2 className="text-[20px] font-semibold leading-tight">
-                      Your form is live!
-                    </h2>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPublishModalOpen(false)}
-                  aria-label="Close publish modal"
-                  className="relative z-10 rounded-lg p-1.5 text-white/80 hover:bg-white/20 hover:text-white transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Unique Public Link Body */}
-              <div className="p-6 space-y-4">
-                <p className="text-[13.5px] leading-relaxed text-[#55525B]">
-                  Anyone with this unique link can open your form and submit
-                  responses right away—no login required.
-                </p>
-
-                <div className="flex items-center gap-2 rounded-[10px] border border-[#F3D0E3] bg-[#FFF5FA] p-1.5 pl-3">
-                  <input
-                    type="text"
-                    readOnly
-                    value={publicUrl}
-                    aria-label="Unique public form link"
-                    onClick={(e) => e.currentTarget.select()}
-                    className="flex-1 min-w-0 bg-transparent text-[12.5px] font-medium text-[#29252B] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(publicUrl);
-                      setPublishCopied(true);
-                      window.setTimeout(() => setPublishCopied(false), 2000);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#DB2777] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#BE185D] transition-colors shrink-0"
-                  >
-                    {publishCopied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copy link</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setPublishModalOpen(false)}
-                    className="rounded-[8px] px-3.5 py-2 text-[12.5px] font-medium text-[#55525B] hover:bg-[#F5F5F7]"
-                  >
-                    Back to editor
-                  </button>
-                  <Link
-                    href={`/f/${form.slug}`}
-                    target="_blank"
-                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#29252B] transition-colors"
-                  >
-                    <span>Open live form</span>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Share & Publish Celebration Modal */}
+      <ShareModal
+        open={publishModalOpen}
+        formTitle={form.title}
+        slug={form.slug}
+        publicUrl={publicUrl}
+        onClose={() => setPublishModalOpen(false)}
+        onOpenConnectTab={() => setActiveTopTab("connect")}
+      />
     </div>
   );
 }
