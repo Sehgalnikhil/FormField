@@ -176,6 +176,16 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS workspace_invites (
+                id TEXT PRIMARY KEY,
+                workspace_name TEXT NOT NULL DEFAULT 'My workspace',
+                email TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'editor',
+                status TEXT NOT NULL DEFAULT 'pending',
+                token TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL
+            );
             """
         )
         conn.commit()

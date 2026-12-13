@@ -91,6 +91,16 @@ export interface PageRecord {
   embeddedForm?: FormRecord | null;
 }
 
+export interface WorkspaceInviteRecord {
+  id: string;
+  workspaceName: string;
+  email: string;
+  role: "admin" | "editor" | "viewer";
+  status: string;
+  token: string;
+  createdAt: string;
+}
+
 export interface ContactRecord {
   id: string;
   name: string;
@@ -424,5 +434,20 @@ export const api = {
     }>("/api/ai/copilot", {
       method: "POST",
       body: JSON.stringify(data),
+    }),
+  listWorkspaceInvites: () =>
+    request<WorkspaceInviteRecord[]>("/api/workspace/invites"),
+  createWorkspaceInvite: (data: {
+    email: string;
+    role: "admin" | "editor" | "viewer";
+    workspaceName: string;
+  }) =>
+    request<WorkspaceInviteRecord>("/api/workspace/invites", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  deleteWorkspaceInvite: (id: string) =>
+    request<{ deleted: boolean; id: string }>(`/api/workspace/invites/${id}`, {
+      method: "DELETE",
     }),
 };

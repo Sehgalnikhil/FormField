@@ -2140,3 +2140,89 @@ def get_public_page(slug: str):
         return page_obj
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Workspace Team Invitations Endpoints
+# ---------------------------------------------------------------------------
+
+
+class WorkspaceInviteCreate(BaseModel):
+    email: str
+    role: Literal["admin", "editor", "viewer"] = "editor"
+    workspaceName: str = "My workspace"
+
+
+@app.get("/api/workspace/invites")
+def list_workspace_invites():
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM workspace_invites ORDER BY created_at DESC"
+        ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "workspaceName": r["workspace_name"],
+                "email": r["email"],
+                "role": r["role"],
+                "status": r["status"],
+                "token": r["token"],
+                "createdAt": r["created_at"],
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+@app.post("/api/workspace/invites", status_code=201)
+def create_workspace_invite(payload: WorkspaceInviteCreate):
+    email_clean = payload.email.strip()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_clean):
+        raise HTTPException(status_code=422, detail="Please enter a valid email address")
+    ws_name = payload.workspaceName.strip() or "My workspace"
+    conn = get_connection()
+    try:
+        existing = conn.execute(
+            "SELECT id FROM workspace_invites WHERE LOWER(email) = LOWER(?) AND workspace_name = ?",
+            (email_clean, ws_name),
+        ).fetchone()
+        if existing:
+            raise HTTPException(status_code=409, detail="This email has already been invited to this workspace")
+
+        iid = f"inv-{uuid.uuid4().hex[:8]}"
+        token = uuid.uuid4().hex[:16]
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT INTO workspace_invites (id, workspace_name, email, role, status, token, created_at)
+            VALUES (?, ?, ?, ?, 'pending', ?, ?)
+            """,
+            (iid, ws_name, email_clean, payload.role, token, now),
+        )
+        conn.commit()
+        return {
+            "id": iid,
+            "workspaceName": ws_name,
+            "email": email_clean,
+            "role": payload.role,
+            "status": "pending",
+            "token": token,
+            "createdAt": now,
+        }
+    finally:
+        conn.close()
+
+
+@app.delete("/api/workspace/invites/{invite_id}")
+def delete_workspace_invite(invite_id: str):
+    conn = get_connection()
+    try:
+        cur = conn.execute("DELETE FROM workspace_invites WHERE id = ?", (invite_id,))
+        conn.commit()
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Invitation not found")
+        return {"deleted": True, "id": invite_id}
+    finally:
+        conn.close()

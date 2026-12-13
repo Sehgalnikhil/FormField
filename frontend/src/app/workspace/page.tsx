@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, X } from "lucide-react";
-import { api, FormRecord, QuestionItem } from "@/lib/api";
+import { api, FormRecord, QuestionItem, WorkspaceInviteRecord } from "@/lib/api";
 import { demoAuth, DemoSession } from "@/lib/auth";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { AIAssistantPanel, AIChatMessage } from "@/components/workspace/AIAssistantPanel";
@@ -170,6 +170,12 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
   const [renameDraft, setRenameDraft] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<FormRecord | null>(null);
   const [comingSoonFeature, setComingSoonFeature] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [invites, setInvites] = useState<WorkspaceInviteRecord[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"admin" | "editor" | "viewer">("editor");
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const msgCounterRef = useRef(0);
 
@@ -565,7 +571,14 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
                   setWorkspaceName(name);
                   showToast(`Workspace renamed to "${name}"`);
                 }}
-                onInvite={() => setComingSoonFeature("Team invitations")}
+                onInvite={() => {
+                  setInviteError(null);
+                  setInviteOpen(true);
+                  api
+                    .listWorkspaceInvites()
+                    .then(setInvites)
+                    .catch(() => {});
+                }}
                 sortBy={sortBy}
                 onSortChange={setSortBy}
                 viewMode={viewMode}
@@ -968,6 +981,151 @@ function WorkspaceContent({ defaultTab = "forms" }: { defaultTab?: WorkspaceTabI
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Live Team Invitations Modal */}
+      {inviteOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[#29252B]">
+                  Invite to {workspaceName}
+                </h2>
+                <p className="text-[11.5px] text-[#666666]">
+                  Send role-based invitations and copy shareable invite links.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInviteOpen(false)}
+                className="rounded-[6px] p-1 text-[#666666] hover:bg-[#F3F3F3]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {inviteError && (
+              <p className="mt-3 rounded-[6px] bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
+                {inviteError}
+              </p>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!inviteEmail.trim() || inviteBusy) return;
+                setInviteError(null);
+                setInviteBusy(true);
+                try {
+                  const created = await api.createWorkspaceInvite({
+                    email: inviteEmail.trim(),
+                    role: inviteRole,
+                    workspaceName,
+                  });
+                  setInvites((prev) => [created, ...prev]);
+                  setInviteEmail("");
+                  showToast(`Invited ${created.email}`);
+                } catch (err) {
+                  setInviteError(
+                    err instanceof Error ? err.message : "Failed to send invite"
+                  );
+                } finally {
+                  setInviteBusy(false);
+                }
+              }}
+              className="mt-4 flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="email"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="teammate@company.com"
+                className="flex-1 rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12.5px] focus:border-[#3C323F] focus:outline-none"
+                autoFocus
+              />
+              <select
+                value={inviteRole}
+                onChange={(e) =>
+                  setInviteRole(e.target.value as "admin" | "editor" | "viewer")
+                }
+                className="rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 py-1.5 text-[12px] focus:border-[#3C323F] focus:outline-none"
+              >
+                <option value="editor">Editor</option>
+                <option value="admin">Admin</option>
+                <option value="viewer">Viewer</option>
+              </select>
+              <button
+                type="submit"
+                disabled={inviteBusy}
+                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-[#29252B] disabled:opacity-60"
+              >
+                {inviteBusy ? "Sending..." : "Invite"}
+              </button>
+            </form>
+
+            <div className="mt-4 max-h-52 overflow-y-auto divide-y divide-[#EFEFEF]">
+              {invites
+                .filter((inv) => inv.workspaceName === workspaceName)
+                .map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex items-center justify-between py-2.5 text-[12.5px]"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="truncate font-medium text-[#29252B]">
+                        {inv.email}
+                      </p>
+                      <p className="text-[11px] text-[#666666] capitalize">
+                        {inv.role} · {inv.status}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = `${window.location.origin}/signup?invite=${inv.token}`;
+                          navigator.clipboard?.writeText(url).catch(() => {});
+                          showToast("Invite link copied");
+                        }}
+                        className="rounded-[6px] border border-[#E5E5E5] px-2 py-1 text-[11px] text-[#29252B] hover:bg-[#F3F3F3]"
+                      >
+                        Copy link
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.deleteWorkspaceInvite(inv.id);
+                            setInvites((prev) =>
+                              prev.filter((x) => x.id !== inv.id)
+                            );
+                            showToast(`Revoked invite for ${inv.email}`);
+                          } catch {
+                            showToast("Failed to revoke invite");
+                          }
+                        }}
+                        className="rounded-[6px] px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
+                      >
+                        Revoke
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              {invites.filter((inv) => inv.workspaceName === workspaceName)
+                .length === 0 && (
+                <p className="py-4 text-center text-[12px] text-[#888888]">
+                  No pending invitations for {workspaceName}.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
