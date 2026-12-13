@@ -1623,6 +1623,7 @@ function PublicFormContent() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
+                              e.stopPropagation();
                               handleNext();
                             }
                           }}
@@ -1655,6 +1656,7 @@ function PublicFormContent() {
                             onKeyDown={(e) => {
                               if (e.key === "Enter" && !e.shiftKey) {
                                 e.preventDefault();
+                                e.stopPropagation();
                                 handleNext();
                               }
                             }}

@@ -168,6 +168,10 @@ html.dark .border-\[\#D4D2D6\] {
   border-color: #342c3b !important;
 }
 
+html.dark .divide-\[\#EAEAEF\] > :not(:last-child) {
+  border-color: #342c3b !important;
+}
+
 /* Hover States */
 html.dark .hover\:bg-\[\#F6F6F6\]:hover,
 html.dark .hover\:bg-\[\#F8F8F8\]:hover,

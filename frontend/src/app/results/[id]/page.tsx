@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
@@ -10,11 +10,13 @@ import {
   ExternalLink,
   Loader2,
   Pencil,
+  Search,
   X,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { api, FormAnalytics, FormRecord, FormResponseRecord } from "@/lib/api";
+import { ThemeModeToggle } from "@/components/ThemeModeToggle";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
@@ -30,6 +32,36 @@ function ResultsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "partial">("all");
+  const [dateRange, setDateRange] = useState<"all" | "7d" | "30d">("all");
+  const [refNowMs, setRefNowMs] = useState(0);
+
+  const filteredResponses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const rangeMs =
+      dateRange === "7d"
+        ? 7 * 24 * 60 * 60 * 1000
+        : dateRange === "30d"
+          ? 30 * 24 * 60 * 60 * 1000
+          : 0;
+    return responses.filter((r) => {
+      if (statusFilter === "completed" && r.isPartial) return false;
+      if (statusFilter === "partial" && !r.isPartial) return false;
+      if (rangeMs > 0 && refNowMs > 0) {
+        const ts = new Date(r.submittedAt).getTime();
+        if (!Number.isNaN(ts) && refNowMs - ts > rangeMs) return false;
+      }
+      if (q) {
+        const inId = r.id.toLowerCase().includes(q);
+        const inAnswers = Object.values(r.answers || {}).some((v) =>
+          String(v).toLowerCase().includes(q)
+        );
+        if (!inId && !inAnswers) return false;
+      }
+      return true;
+    });
+  }, [responses, searchQuery, statusFilter, dateRange, refNowMs]);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +76,7 @@ function ResultsContent() {
           setForm(data.form);
           setResponses(data.responses);
           setAnalytics(data.analytics ?? null);
+          setRefNowMs(Date.now());
           setLoading(false);
         })
         .catch((err) => {
@@ -87,7 +120,9 @@ function ResultsContent() {
   );
 
   const selectedResponse =
-    selectedIdx !== null && responses[selectedIdx] ? responses[selectedIdx] : null;
+    selectedIdx !== null && filteredResponses[selectedIdx]
+      ? filteredResponses[selectedIdx]
+      : null;
 
   const formatDuration = (sec: number) => {
     if (!sec || sec <= 0) return "—";
@@ -130,7 +165,8 @@ function ResultsContent() {
             </Link>
             <span className="font-semibold">{form.title} — Results</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <ThemeModeToggle />
             <a
               href={`${API_BASE}/api/forms/${form.id}/responses.csv`}
               download={`${form.slug || form.id}-responses.csv`}
@@ -207,6 +243,66 @@ function ResultsContent() {
             </p>
           </div>
         </div>
+
+        {/* Question Drop-Off Funnel */}
+        {flatQuestions.length > 0 && (
+          <section className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#2A222B]">
+                  Question Drop-Off Funnel
+                </h2>
+                <p className="text-[12.5px] text-[#5E5460]">
+                  Step-by-step retention from first question view through final submission
+                </p>
+              </div>
+              <span className="rounded-full bg-[#F3EEFF] px-3 py-1 text-[11.5px] font-semibold text-[#6D28D9]">
+                {analytics?.totalViews || responses.length} total sessions
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {(() => {
+                const topBaseline = Math.max(
+                  1,
+                  analytics?.totalViews || 0,
+                  ...flatQuestions.map((q) => analytics?.viewsByQuestion?.[q.id] ?? 0),
+                  responses.length
+                );
+                return flatQuestions.map((q, idx) => {
+                  const views =
+                    analytics?.viewsByQuestion?.[q.id] ??
+                    responses.filter((r) => Boolean(r.answers[q.id])).length;
+                  const pct = Math.min(100, Math.round((views / topBaseline) * 100));
+                  return (
+                    <div key={q.id} className="space-y-1">
+                      <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                        <span className="truncate font-medium text-[#2A222B]">
+                          <span className="mr-2 inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F3EEFF] px-1 text-[11px] font-semibold text-[#6D28D9]">
+                            {idx + 1}
+                          </span>
+                          {q.title || "Untitled question"}
+                        </span>
+                        <span className="shrink-0 tabular-nums font-semibold text-[#5E5460]">
+                          {views} views ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#FAF9FB]">
+                        <motion.div
+                          initial={reducedMotion ? false : { scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: 0.4, delay: idx * 0.04 }}
+                          className="h-full origin-left rounded-full bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </section>
+        )}
 
         {/* Question Breakdown */}
         <section className="space-y-4">
@@ -299,14 +395,79 @@ function ResultsContent() {
           </div>
         </section>
 
-        {/* Raw Submissions Table */}
-        <section>
-          <h2 className="font-display-serif text-[28px] mb-4">
-            Individual Submissions
-          </h2>
-          <div className="overflow-x-auto rounded-2xl border border-black/10 bg-white">
+        {/* Raw Submissions Table with Search & Filters */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#2A222B]">
+                Individual Submissions
+              </h2>
+              <p className="text-[12.5px] text-[#5E5460]">
+                Showing {filteredResponses.length} of {responses.length} submissions
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5E5460]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSelectedIdx(null);
+                  }}
+                  placeholder="Search answers..."
+                  aria-label="Search submissions"
+                  className="h-[34px] w-48 sm:w-56 rounded-[9px] border border-[#EAEAEF] bg-white pl-8 pr-3 text-[12.5px] text-[#2A222B] placeholder:text-[#8E8A94] focus:border-[#6D28D9] focus:outline-none"
+                />
+              </div>
+
+              <div className="inline-flex h-[34px] items-center rounded-[9px] border border-[#EAEAEF] bg-white p-0.5 text-[12px]">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "completed", label: "Completed" },
+                    { id: "partial", label: "Partial" },
+                  ] as const
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(st.id);
+                      setSelectedIdx(null);
+                    }}
+                    className={`h-full rounded-[7px] px-2.5 font-medium transition-colors ${
+                      statusFilter === st.id
+                        ? "bg-[#F3EEFF] font-semibold text-[#6D28D9]"
+                        : "text-[#5E5460] hover:text-[#2A222B]"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={dateRange}
+                onChange={(e) => {
+                  setDateRange(e.target.value as "all" | "7d" | "30d");
+                  setSelectedIdx(null);
+                }}
+                aria-label="Filter by date range"
+                className="h-[34px] rounded-[9px] border border-[#EAEAEF] bg-white px-2.5 text-[12px] font-medium text-[#2A222B] focus:border-[#6D28D9] focus:outline-none"
+              >
+                <option value="all">All time</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-[#EAEAEF] bg-white shadow-[0_2px_10px_rgba(25,25,25,0.02)]">
             <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-black/10 bg-[#FAF9FB] text-[#5E5460]">
+              <thead className="border-b border-[#EAEAEF] bg-[#FAF9FB] text-[#5E5460]">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Submitted</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
@@ -320,8 +481,18 @@ function ResultsContent() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.06]">
-                {responses.map((r, rIdx) => (
+              <tbody className="divide-y divide-[#EAEAEF]">
+                {filteredResponses.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={flatQuestions.length + 3}
+                      className="px-4 py-8 text-center text-[13px] text-[#5E5460]"
+                    >
+                      No submissions match your current filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredResponses.map((r, rIdx) => (
                   <tr
                     key={r.id}
                     onClick={() => setSelectedIdx(rIdx)}
@@ -332,11 +503,11 @@ function ResultsContent() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {r.isPartial ? (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
                           Partial
                         </span>
                       ) : (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                        <span className="rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1F7A70]">
                           Completed
                         </span>
                       )}
@@ -368,7 +539,8 @@ function ResultsContent() {
                       );
                     })}
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>
@@ -393,12 +565,12 @@ function ResultsContent() {
             initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="flex w-full max-w-xl max-h-[86vh] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white text-[#2A222B] shadow-2xl"
+            className="flex w-full max-w-xl max-h-[86vh] flex-col overflow-hidden rounded-2xl border border-[#EAEAEF] bg-white text-[#2A222B] shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-black/10 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-[#EAEAEF] px-6 py-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8F43EE]">
-                  Response {selectedIdx + 1} of {responses.length}
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+                  Response {selectedIdx + 1} of {filteredResponses.length}
                 </p>
                 <p className="mt-0.5 text-[13px] text-[#5E5460]">
                   {new Date(selectedResponse.submittedAt).toLocaleString()}
@@ -418,10 +590,10 @@ function ResultsContent() {
                 </button>
                 <button
                   type="button"
-                  disabled={selectedIdx >= responses.length - 1}
+                  disabled={selectedIdx >= filteredResponses.length - 1}
                   onClick={() =>
                     setSelectedIdx((i) =>
-                      i !== null && i < responses.length - 1 ? i + 1 : i
+                      i !== null && i < filteredResponses.length - 1 ? i + 1 : i
                     )
                   }
                   aria-label="Next response"
