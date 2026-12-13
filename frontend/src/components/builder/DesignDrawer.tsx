@@ -13,6 +13,7 @@ interface DesignDrawerProps {
 }
 
 const PRESETS = [
+  { name: "Violet Night (Default)", background: "#1F1A24", textColor: "#FAF9FB", accentColor: "#FFFFFF", buttonTextColor: "#191919" },
   { name: "Clean White", background: "#FFFFFF", textColor: "#29252B", accentColor: "#3C323F", buttonTextColor: "#FFFFFF" },
   { name: "Dark Plum", background: "#2A222B", textColor: "#FAF9FB", accentColor: "#9B51E0", buttonTextColor: "#FAF9FB" },
   { name: "FitCo Olive", background: "#5E4F0E", textColor: "#FAF9FB", accentColor: "#D9F959", buttonTextColor: "#2A222B" },
@@ -20,9 +21,9 @@ const PRESETS = [
 ];
 
 const FONTS = [
+  "Inter",
   "Plus Jakarta Sans",
   "Newsreader",
-  "Inter",
   "Georgia",
 ];
 

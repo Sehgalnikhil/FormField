@@ -614,20 +614,26 @@ function PublicFormContent() {
 
   const welcome = form.theme?.welcomeScreen;
   const ending = form.theme?.endingScreen;
-  const accent = form.theme.accentColor || "#D9F959";
-  const btnText = form.theme.buttonTextColor || "#2A222B";
+  const accent = form.theme.accentColor || "#FFFFFF";
+  const btnText = form.theme.buttonTextColor || "#191919";
+  const bgHex = (form.theme.background || "#1F1A24").toUpperCase();
+  const hasAmbientGlow =
+    !form.theme.backgroundImage &&
+    (bgHex === "#1F1A24" || bgHex === "#261F28" || bgHex === "#2A222B");
   const t = getFormStrings(form.theme.language);
 
   return (
     <div
       className="relative min-h-screen flex flex-col justify-between overflow-hidden transition-colors duration-500"
       style={{
-        backgroundColor: form.theme.background || "#2A222B",
+        backgroundColor: form.theme.background || "#1F1A24",
         color: form.theme.textColor || "#FAF9FB",
         fontFamily: form.theme.fontFamily || undefined,
         backgroundImage: form.theme.backgroundImage
           ? `url(${form.theme.backgroundImage})`
-          : undefined,
+          : hasAmbientGlow
+            ? "radial-gradient(circle at 10% 8%, rgba(124, 58, 237, 0.38) 0%, rgba(31, 26, 36, 0) 44%)"
+            : undefined,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}

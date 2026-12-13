@@ -75,10 +75,10 @@ export function CentralCanvas({
       : -1;
   const activeQ = qIndex >= 0 ? questions[qIndex] : null;
 
-  const canvasBg = theme.background || "#FFFFFF";
-  const textColor = theme.textColor || "#29252B";
-  const accentColor = theme.accentColor || "#3C323F";
-  const btnTextColor = theme.buttonTextColor || "#FFFFFF";
+  const canvasBg = theme.background || "#1F1A24";
+  const textColor = theme.textColor || "#FAF9FB";
+  const accentColor = theme.accentColor || "#FFFFFF";
+  const btnTextColor = theme.buttonTextColor || "#191919";
   const layoutMode = theme.layoutMode || "universal";
   const t = getFormStrings(theme.language);
   const useSplitPreview =
@@ -86,12 +86,12 @@ export function CentralCanvas({
   const activeMeta = activeQ
     ? getQuestionTypeMeta(activeQ.type, activeQ.variant)
     : null;
-  const previewBg =
-    canvasBg.toUpperCase() === "#FFFFFF"
-      ? "linear-gradient(135deg, #321647 0%, #1F1826 52%, #17151C 100%)"
-      : undefined;
-  const previewTextColor =
-    canvasBg.toUpperCase() === "#FFFFFF" ? "#FFFFFF" : textColor;
+  const isDefaultNightBg =
+    canvasBg.toUpperCase() === "#1F1A24" || canvasBg.toUpperCase() === "#261F28";
+  const previewBg = isDefaultNightBg
+    ? "radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.36) 0%, rgba(31, 26, 36, 0) 46%)"
+    : undefined;
+  const previewTextColor = textColor;
 
   if (useSplitPreview && activeQ && activeMeta) {
     const progressPct = Math.round(
@@ -309,10 +309,8 @@ export function CentralCanvas({
                   <span
                     className="inline-flex items-center gap-1.5 rounded-[8px] px-4 py-2 text-[13.5px] font-semibold shadow-sm"
                     style={{
-                      backgroundColor:
-                        canvasBg.toUpperCase() === "#FFFFFF" ? "#FFFFFF" : accentColor,
-                      color:
-                        canvasBg.toUpperCase() === "#FFFFFF" ? "#191919" : btnTextColor,
+                      backgroundColor: accentColor,
+                      color: btnTextColor,
                     }}
                   >
                     <span>

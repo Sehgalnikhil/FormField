@@ -126,11 +126,11 @@ class EndingScreen(BaseModel):
 
 
 class FormTheme(BaseModel):
-    background: str = "#FFFFFF"
-    textColor: str = "#29252B"
-    accentColor: str = "#3C323F"
-    buttonTextColor: str = "#FFFFFF"
-    fontFamily: str = "Plus Jakarta Sans"
+    background: str = "#1F1A24"
+    textColor: str = "#FAF9FB"
+    accentColor: str = "#FFFFFF"
+    buttonTextColor: str = "#191919"
+    fontFamily: str = "Inter"
     backgroundImage: str = ""
     welcomeScreen: Optional[WelcomeScreen] = None
     endingScreen: Optional[EndingScreen] = None
@@ -141,6 +141,12 @@ class FormTheme(BaseModel):
     bgOverlay: str = "none"
     webhookUrl: str = ""
     layoutMode: Literal["universal", "classic", "card"] = "universal"
+    syncToContacts: bool = True
+    showBranding: bool = True
+    showNavigationArrows: bool = True
+    showProgressBar: bool = True
+    formMode: Literal["universal", "lead_qualification", "knowledge_quiz", "match_quiz"] = "universal"
+    language: str = "English"
     syncToContacts: bool = True
     showBranding: bool = True
     showNavigationArrows: bool = True
@@ -776,10 +782,11 @@ async def upload_public_file(slug: str, file: UploadFile = File(...)):
     if ext in BLOCKED_RESPONSE_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"File type {ext} is not allowed")
 
-    content = await file.read()
+    size_limit = 10 * 1024 * 1024
+    content = await file.read(size_limit + 1)
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
-    if len(content) > 10 * 1024 * 1024:
+    if len(content) > size_limit:
         raise HTTPException(status_code=413, detail="File exceeds 10 MB limit")
 
     safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "upload.bin"
@@ -888,10 +895,11 @@ async def upload_media_file(file: UploadFile = File(...)):
     if ext not in ALLOWED_MEDIA_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported image format: {ext or 'unknown'}")
 
-    content = await file.read()
+    size_limit = 4 * 1024 * 1024
+    content = await file.read(size_limit + 1)
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded image is empty")
-    if len(content) > 4 * 1024 * 1024:
+    if len(content) > size_limit:
         raise HTTPException(status_code=413, detail="Image exceeds 4 MB limit")
 
     safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_name) or "image.png"
@@ -1130,6 +1138,21 @@ def submit_response(slug: str, payload: ResponseSubmit):
             raise HTTPException(status_code=404, detail="Form not found")
         if form["status"] != "published":
             raise HTTPException(status_code=404, detail="Form is not published")
+        def previous_receipt():
+            if not payload.sessionId:
+                return None
+            existing = conn.execute(
+                "SELECT id, submitted_at, answers FROM responses WHERE form_id = ? AND session_id = ? AND is_partial = 0 LIMIT 1",
+                (form["id"], payload.sessionId),
+            ).fetchone()
+            if existing:
+                return {"id": existing["id"], "formId": form["id"], "submittedAt": existing["submitted_at"],
+                        "score": json.loads(existing["answers"]).get("__score")}
+            return None
+
+        receipt = previous_receipt()
+        if receipt:
+            return receipt
         check_form_open(conn, form)
 
         questions = json.loads(form["questions"])
@@ -1243,17 +1266,26 @@ def submit_response(slug: str, payload: ResponseSubmit):
                             pass
             answers["__score"] = str(int(score) if score.is_integer() else round(score, 2))
 
-        resp_id = f"resp-{uuid.uuid4().hex[:8]}"
+        response_key = (uuid.uuid5(uuid.NAMESPACE_URL, json.dumps([form["id"], payload.sessionId]))
+                        if payload.sessionId else uuid.uuid4())
+        resp_id = f"resp-{response_key.hex}"
         now = datetime.now(timezone.utc).isoformat()
         if payload.sessionId:
             conn.execute(
                 "DELETE FROM responses WHERE form_id = ? AND session_id = ? AND is_partial = 1",
                 (form["id"], payload.sessionId),
             )
-        conn.execute(
-            "INSERT INTO responses (id, form_id, answers, submitted_at, is_partial, session_id) VALUES (?, ?, ?, ?, 0, ?)",
+        inserted = conn.execute(
+            "INSERT INTO responses (id, form_id, answers, submitted_at, is_partial, session_id) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT(id) DO NOTHING",
             (resp_id, form["id"], json.dumps(answers), now, payload.sessionId or ""),
         )
+
+        if inserted.rowcount == 0:
+            receipt = previous_receipt()
+            if receipt:
+                conn.commit()
+                return receipt
+            raise HTTPException(status_code=409, detail="Response identifier conflict")
 
         # Auto-sync respondent to contacts if an email field/property was submitted
         flat_items: List[Dict[str, Any]] = []
