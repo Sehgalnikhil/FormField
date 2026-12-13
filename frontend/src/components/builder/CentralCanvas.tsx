@@ -82,6 +82,7 @@ export function CentralCanvas({
   return (
     <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
       <div
+        data-form-canvas="true"
         style={{
           backgroundColor: canvasBg,
           color: textColor,

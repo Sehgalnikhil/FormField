@@ -28,7 +28,9 @@ html.dark body {
 html.dark .bg-white,
 html.dark .bg-white\/90,
 html.dark .bg-white\/95,
-html.dark .bg-white\/80 {
+html.dark .bg-white\/80,
+html.dark .bg-white\/70,
+html.dark .bg-white\/50 {
   background-color: #1c1820 !important;
   color: #f3f1f5;
 }
@@ -160,7 +162,9 @@ html.dark .border-\[\#ECECEC\],
 html.dark .border-\[\#E2E1E6\],
 html.dark .border-\[\#DCDCE0\],
 html.dark .border-\[\#F0F0F0\],
-html.dark .border-\[\#E8E8EC\] {
+html.dark .border-\[\#E8E8EC\],
+html.dark .border-\[\#D0CFD4\],
+html.dark .border-\[\#D4D2D6\] {
   border-color: #342c3b !important;
 }
 
@@ -201,6 +205,12 @@ html.dark input:not([type="color"]),
 html.dark select,
 html.dark textarea {
   color: #f3f1f5;
+}
+
+html.dark [data-form-canvas="true"] input:not([type="color"]),
+html.dark [data-form-canvas="true"] select,
+html.dark [data-form-canvas="true"] textarea {
+  color: inherit;
 }
 
 html.dark input::placeholder,
