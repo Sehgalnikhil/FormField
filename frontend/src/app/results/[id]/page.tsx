@@ -89,6 +89,33 @@ function ResultsContent() {
   const selectedResponse =
     selectedIdx !== null && responses[selectedIdx] ? responses[selectedIdx] : null;
 
+  const formatDuration = (sec: number) => {
+    if (!sec || sec <= 0) return "—";
+    if (sec < 60) return `${sec}s`;
+    const mins = Math.floor(sec / 60);
+    const rem = Math.round(sec % 60);
+    return `${mins}m ${rem}s`;
+  };
+
+  // Extra insights: average rating across rating questions & total answered rate
+  const ratingQuestions = flatQuestions.filter((q) => q.type === "rating");
+  const allRatingNums: number[] = [];
+  for (const rq of ratingQuestions) {
+    for (const r of responses) {
+      const val = Number(r.answers[rq.id]);
+      if (!Number.isNaN(val) && val > 0) allRatingNums.push(val);
+    }
+  }
+  const avgRating =
+    allRatingNums.length > 0
+      ? (allRatingNums.reduce((a, b) => a + b, 0) / allRatingNums.length).toFixed(1)
+      : null;
+
+  const dropOffRate =
+    analytics && analytics.totalViews > 0
+      ? Math.max(0, 100 - analytics.completionRate)
+      : 0;
+
   return (
     <div className="min-h-screen bg-[#FAF9FB] text-[#2A222B]">
       <header className="bg-[#2A222B] text-white">
@@ -131,73 +158,107 @@ function ResultsContent() {
       <main className="mx-auto max-w-6xl px-5 sm:px-8 py-10 space-y-8">
         {/* Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="rounded-2xl border border-black/10 bg-white p-6">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-[#5E5460]">
+          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
               Total Responses
             </p>
-            <p className="mt-2 font-display-serif text-[40px] text-[#2A222B]">
+            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
               {responses.length}
             </p>
+            <p className="mt-1 text-[12px] text-[#5E5460]">
+              {analytics ? `${analytics.completedCount} completed · ${analytics.partialCount} partial` : "All submissions"}
+            </p>
           </div>
-          <div className="rounded-2xl border border-black/10 bg-white p-6">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-[#5E5460]">
+          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
               Completion Rate
             </p>
-            <p className="mt-2 font-display-serif text-[40px] text-[#1F7A70]">
+            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#1F7A70]">
               {analytics ? `${analytics.completionRate}%` : responses.length > 0 ? "100%" : "0%"}
             </p>
             {analytics && (
               <p className="mt-1 text-[12px] text-[#5E5460]">
-                {analytics.totalViews} views · {analytics.partialCount} partial
+                {analytics.totalViews} views · {dropOffRate}% drop-off
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-black/10 bg-white p-6">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              Avg. Time
+          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+              Avg. Time to Complete
             </p>
-            <p className="mt-2 font-display-serif text-[40px] text-[#2A222B]">
+            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
+              {analytics ? formatDuration(analytics.avgDurationSec) : "—"}
+            </p>
+            <p className="mt-1 text-[12px] text-[#5E5460]">
               {analytics && analytics.avgDurationSec > 0
-                ? `${analytics.avgDurationSec}s`
-                : "—"}
+                ? `${analytics.avgDurationSec}s mean session`
+                : "Tracked on live submits"}
             </p>
           </div>
-          <div className="rounded-2xl border border-black/10 bg-white p-6">
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              Status
+          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+              {avgRating ? "Avg. Rating Score" : "Status"}
             </p>
-            <p className="mt-2 font-display-serif text-[32px] capitalize text-[#8F43EE]">
-              {form.status}
+            <p className="mt-2 text-[34px] font-bold tracking-[-0.03em] capitalize text-[#6D28D9]">
+              {avgRating ? `${avgRating} / 5 ★` : form.status}
+            </p>
+            <p className="mt-1 text-[12px] text-[#5E5460]">
+              {avgRating ? `${allRatingNums.length} rating responses · ${form.status}` : `${flatQuestions.length} questions`}
             </p>
           </div>
         </div>
 
         {/* Question Breakdown */}
         <section className="space-y-4">
-          <h2 className="font-display-serif text-[28px]">Question Summary</h2>
+          <h2 className="text-[22px] font-bold tracking-[-0.02em]">Question Summary &amp; Insights</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {flatQuestions.map((q, idx) => {
               const counts: Record<string, number> = {};
+              let answeredCount = 0;
               for (const r of responses) {
                 const ans = r.answers[q.id];
-                if (ans) counts[ans] = (counts[ans] || 0) + 1;
+                if (ans) {
+                  counts[ans] = (counts[ans] || 0) + 1;
+                  answeredCount += 1;
+                }
               }
               const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+              const qNums =
+                q.type === "rating" || q.type === "number"
+                  ? responses
+                      .map((r) => Number(r.answers[q.id]))
+                      .filter((n) => !Number.isNaN(n))
+                  : [];
+              const qAvg =
+                qNums.length > 0
+                  ? (qNums.reduce((a, b) => a + b, 0) / qNums.length).toFixed(1)
+                  : null;
+              const responseRate = responses.length
+                ? Math.round((answeredCount / responses.length) * 100)
+                : 0;
 
               return (
                 <div
                   key={q.id}
-                  className="rounded-2xl border border-black/10 bg-white p-6"
+                  className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.02)]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase text-[#8F43EE]">
-                      Question {idx + 1}
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+                      Question {idx + 1} · {q.variant || q.type.replace("_", " ")}
                     </p>
-                    {analytics?.viewsByQuestion?.[q.id] !== undefined && (
-                      <span className="rounded-full bg-[#FAF9FB] px-2 py-0.5 text-[11px] text-[#5E5460]">
-                        {analytics.viewsByQuestion[q.id]} views
+                    <div className="flex items-center gap-1.5">
+                      {qAvg && (
+                        <span className="rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
+                          Avg {qAvg}{q.type === "rating" ? " ★" : ""}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-[#FAF9FB] border border-[#EAEAEF] px-2.5 py-0.5 text-[11px] font-medium text-[#5E5460]">
+                        {answeredCount}/{responses.length} ({responseRate}%)
+                        {analytics?.viewsByQuestion?.[q.id] !== undefined
+                          ? ` · ${analytics.viewsByQuestion[q.id]} views`
+                          : ""}
                       </span>
-                    )}
+                    </div>
                   </div>
                   <h3 className="mt-1 text-[17px] font-semibold">{q.title}</h3>
                   {entries.length === 0 ? (

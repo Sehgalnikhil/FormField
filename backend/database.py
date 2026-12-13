@@ -241,6 +241,7 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 conn.execute("ALTER TABLE responses ADD COLUMN session_id TEXT NOT NULL DEFAULT ''")
         seed_if_empty(conn)
         ensure_contact_sales_form(conn)
+        ensure_interview_and_university_forms(conn)
         backfill_normalized_relations(conn)
 
 
@@ -674,3 +675,351 @@ def seed_if_empty(conn: sqlite3.Connection) -> None:
             r,
         )
     conn.commit()
+
+
+def ensure_interview_and_university_forms(conn: sqlite3.Connection) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    seeded_specs: List[Dict[str, Any]] = [
+        {
+            "id": "form-sde-tech-interview",
+            "title": "SDE Full-Stack Technical Interview",
+            "description": "Candidate engineering background, stack preferences, architecture reasoning, and interview self-assessment.",
+            "slug": "sde-technical-interview",
+            "theme": {
+                "background": "#1F1A24",
+                "textColor": "#FAF9FB",
+                "accentColor": "#FFFFFF",
+                "buttonTextColor": "#191919",
+                "fontFamily": "Inter",
+                "language": "English",
+            },
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "short_text",
+                    "title": "What is your full name?",
+                    "description": "Enter your name as it appears on your resume.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q2",
+                    "type": "email",
+                    "title": "What is your primary engineering email?",
+                    "description": "We'll send your technical evaluation and next-round invite here.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q3",
+                    "type": "multiple_choice",
+                    "title": "Which primary stack are you interviewing for?",
+                    "description": "Select the track you feel strongest in.",
+                    "required": True,
+                    "options": ["Next.js + FastAPI", "React + Node.js", "Python + Django", "Go + Distributed Systems"],
+                },
+                {
+                    "id": "q4",
+                    "type": "multiple_choice",
+                    "variant": "dropdown",
+                    "title": "Select your preferred system design focus",
+                    "description": "Used to pair you with the right staff interviewer.",
+                    "required": True,
+                    "options": ["High-throughput APIs & Caching", "Real-time Collaboration & WebSockets", "Relational Data Modeling & SQLite/Postgres", "Frontend State & Performance"],
+                },
+                {
+                    "id": "q5",
+                    "type": "long_text",
+                    "title": "Describe the hardest production bug you debugged recently.",
+                    "description": "Include root cause, how you isolated it, and the permanent fix.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q6",
+                    "type": "rating",
+                    "title": "How confident are you in your live coding readiness today?",
+                    "description": "1 = Warming up, 5 = Ready for staff-level deep dive.",
+                    "required": True,
+                    "options": ["1", "2", "3", "4", "5"],
+                },
+            ],
+            "responses": [
+                ("resp-sde-1", {"q1": "Ananya Sharma", "q2": "ananya.dev@example.com", "q3": "Next.js + FastAPI", "q4": "High-throughput APIs & Caching", "q5": "Resolved an out-of-order autosave race condition in a React builder by serializing writes with an async queue and server revision checks.", "q6": "5"}, 192000),
+                ("resp-sde-2", {"q1": "Marcus Chen", "q2": "mchen.eng@example.com", "q3": "Go + Distributed Systems", "q4": "Relational Data Modeling & SQLite/Postgres", "q5": "Fixed SQLite write-lock contention under bursty webhook traffic by enabling WAL mode, adding composite indexes, and batching event inserts.", "q6": "4"}, 245000),
+                ("resp-sde-3", {"q1": "Priya Nair", "q2": "priya.nair@example.com", "q3": "React + Node.js", "q4": "Frontend State & Performance", "q5": "Eliminated a 1.8s INP lag on a large drag-and-drop canvas by memoizing row renderers and moving autosave debouncing off the render path.", "q6": "5"}, 164000),
+                ("resp-sde-4", {"q1": "Daniel Okafor", "q2": "d.okafor@example.com", "q3": "Python + Django", "q4": "High-throughput APIs & Caching", "q5": "Tracked down a memory leak in an async CSV export worker by streaming rows in chunks instead of buffering full query sets in RAM.", "q6": "4"}, 215000),
+            ],
+        },
+        {
+            "id": "form-system-design-quiz",
+            "title": "System Design & Backend Assessment",
+            "description": "Evaluate backend architecture experience, API reliability practices, and scalability instincts.",
+            "slug": "system-design-assessment",
+            "theme": {
+                "background": "#1F1A24",
+                "textColor": "#FAF9FB",
+                "accentColor": "#FFFFFF",
+                "buttonTextColor": "#191919",
+                "fontFamily": "Inter",
+                "language": "English",
+            },
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "short_text",
+                    "title": "Candidate GitHub or Portfolio Handle",
+                    "description": "Share your username or portfolio URL.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q2",
+                    "type": "number",
+                    "title": "How many years of production backend experience do you have?",
+                    "description": "Enter whole or decimal years (e.g., 2.5).",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q3",
+                    "type": "multiple_choice",
+                    "title": "Which database pattern would you pick for multi-tenant analytics?",
+                    "description": "Choose the most balanced trade-off.",
+                    "required": True,
+                    "options": ["Normalized relational tables + indexed foreign keys", "Append-only event log + materialized rollups", "Hybrid JSON schema + relational indexes", "In-memory cache only"],
+                },
+                {
+                    "id": "q4",
+                    "type": "yes_no",
+                    "title": "Have you implemented idempotency keys for public POST endpoints?",
+                    "description": "Prevents duplicate submissions on double-clicks or retries.",
+                    "required": True,
+                    "options": ["Yes", "No"],
+                },
+                {
+                    "id": "q5",
+                    "type": "long_text",
+                    "title": "How would you prevent stale autosave requests from overwriting newer edits?",
+                    "description": "Outline both client-side and server-side guarantees.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q6",
+                    "type": "rating",
+                    "title": "Rate your comfort designing zero-downtime schema migrations",
+                    "description": "1 = Beginner, 5 = Expert.",
+                    "required": True,
+                    "options": ["1", "2", "3", "4", "5"],
+                },
+            ],
+            "responses": [
+                ("resp-sys-1", {"q1": "@rohan-systems", "q2": "4", "q3": "Hybrid JSON schema + relational indexes", "q4": "Yes", "q5": "Queue save mutations sequentially on the client with dirty-snapshot coalescing, and enforce monotonic revision numbers on the API.", "q6": "5"}, 268000),
+                ("resp-sys-2", {"q1": "@elena-backend", "q2": "3", "q3": "Normalized relational tables + indexed foreign keys", "q4": "Yes", "q5": "Use AbortController or a single in-flight promise chain on the frontend paired with optimistic concurrency checks in SQLite/Postgres.", "q6": "4"}, 198000),
+                ("resp-sys-3", {"q1": "@kevin-cloud", "q2": "2", "q3": "Append-only event log + materialized rollups", "q4": "No", "q5": "Debounce user input, serialize pending saves so at most one PUT is in flight, and flush before navigation or publish.", "q6": "4"}, 175000),
+            ],
+        },
+        {
+            "id": "form-uni-course-eval",
+            "title": "University Course & Faculty Evaluation",
+            "description": "End-of-semester anonymous student feedback for Computer Science & Engineering courses.",
+            "slug": "university-course-evaluation",
+            "theme": {
+                "background": "#1F1A24",
+                "textColor": "#FAF9FB",
+                "accentColor": "#FFFFFF",
+                "buttonTextColor": "#191919",
+                "fontFamily": "Inter",
+                "language": "English",
+            },
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "multiple_choice",
+                    "variant": "dropdown",
+                    "title": "Select your academic department",
+                    "description": "Choose the department offering this course.",
+                    "required": True,
+                    "options": ["Computer Science & Engineering", "Electrical & Computer Engineering", "Data Science & AI", "Mathematics & Computing"],
+                },
+                {
+                    "id": "q2",
+                    "type": "short_text",
+                    "title": "Course code & title (e.g., CS-401 Distributed Systems)",
+                    "description": "Include section number if applicable.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q3",
+                    "type": "rating",
+                    "title": "How clearly did the instructor explain complex concepts?",
+                    "description": "1 = Needs improvement, 5 = Exceptionally clear.",
+                    "required": True,
+                    "options": ["1", "2", "3", "4", "5"],
+                },
+                {
+                    "id": "q4",
+                    "type": "yes_no",
+                    "title": "Would you recommend this course to incoming students?",
+                    "description": "Your honest recommendation helps peers plan schedules.",
+                    "required": True,
+                    "options": ["Yes", "No"],
+                },
+                {
+                    "id": "q5",
+                    "type": "multiple_choice",
+                    "title": "Which format helped you learn the most?",
+                    "description": "Select the most impactful component.",
+                    "required": True,
+                    "options": ["Hands-on lab assignments", "Live architecture walkthroughs", "Weekly TA office hours", "Peer code reviews"],
+                },
+                {
+                    "id": "q6",
+                    "type": "long_text",
+                    "title": "What is one improvement you would suggest for next semester?",
+                    "description": "Be specific about labs, pacing, or grading.",
+                    "required": False,
+                    "options": [],
+                },
+            ],
+            "responses": [
+                ("resp-uni-1", {"q1": "Computer Science & Engineering", "q2": "CS-401 Distributed Systems", "q3": "5", "q4": "Yes", "q5": "Hands-on lab assignments", "q6": "Adding an extra Raft consensus debugging lab would make week 7 even stronger."}, 112000),
+                ("resp-uni-2", {"q1": "Data Science & AI", "q2": "DS-310 Machine Learning Systems", "q3": "4", "q4": "Yes", "q5": "Live architecture walkthroughs", "q6": "More starter benchmarks for the final project evaluation."}, 96000),
+                ("resp-uni-3", {"q1": "Computer Science & Engineering", "q2": "CS-302 Database Internals", "q3": "5", "q4": "Yes", "q5": "Weekly TA office hours", "q6": "The B+ tree visualizer was super helpful; keep it for future cohorts!"}, 134000),
+                ("resp-uni-4", {"q1": "Mathematics & Computing", "q2": "MC-214 Algorithms & Complexity", "q3": "4", "q4": "Yes", "q5": "Peer code reviews", "q6": "Slightly longer turnaround on midterm practice solutions."}, 105000),
+            ],
+        },
+        {
+            "id": "form-uni-admissions",
+            "title": "University Campus & Admissions Survey",
+            "description": "Prospective student profile, program interest, scholarship needs, and campus tour feedback.",
+            "slug": "university-admissions-survey",
+            "theme": {
+                "background": "#1F1A24",
+                "textColor": "#FAF9FB",
+                "accentColor": "#FFFFFF",
+                "buttonTextColor": "#191919",
+                "fontFamily": "Inter",
+                "language": "English",
+            },
+            "questions": [
+                {
+                    "id": "q1",
+                    "type": "short_text",
+                    "title": "What is your full name?",
+                    "description": "Used to personalize your admissions packet.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q2",
+                    "type": "email",
+                    "title": "What is your student or personal email?",
+                    "description": "We'll send campus visit follow-ups and scholarship deadlines.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q3",
+                    "type": "multiple_choice",
+                    "variant": "dropdown",
+                    "title": "Which degree program are you applying to?",
+                    "description": "Select your intended academic level.",
+                    "required": True,
+                    "options": ["B.S. Computer Science", "M.S. Software Engineering", "M.S. Artificial Intelligence", "Ph.D. Computing Research"],
+                },
+                {
+                    "id": "q4",
+                    "type": "number",
+                    "title": "What is your expected entry year?",
+                    "description": "For example: 2026 or 2027.",
+                    "required": True,
+                    "options": [],
+                },
+                {
+                    "id": "q5",
+                    "type": "yes_no",
+                    "title": "Would you like information on merit scholarships & financial aid?",
+                    "description": "Our aid office hosts weekly Q&A webinars.",
+                    "required": True,
+                    "options": ["Yes", "No"],
+                },
+                {
+                    "id": "q6",
+                    "type": "rating",
+                    "title": "How would you rate your campus tour & info session?",
+                    "description": "1 = Poor, 5 = Outstanding.",
+                    "required": True,
+                    "options": ["1", "2", "3", "4", "5"],
+                },
+            ],
+            "responses": [
+                ("resp-adm-1", {"q1": "Maya Kulkarni", "q2": "maya.kulkarni@example.edu", "q3": "M.S. Software Engineering", "q4": "2027", "q5": "Yes", "q6": "5"}, 128000),
+                ("resp-adm-2", {"q1": "Liam Gallagher", "q2": "liam.g@example.edu", "q3": "B.S. Computer Science", "q4": "2027", "q5": "Yes", "q6": "4"}, 104000),
+                ("resp-adm-3", {"q1": "Sofia Martinez", "q2": "sofia.m@example.edu", "q3": "M.S. Artificial Intelligence", "q4": "2026", "q5": "No", "q6": "5"}, 142000),
+            ],
+        },
+    ]
+
+    inserted_any = False
+    for spec in seeded_specs:
+        exists = conn.execute("SELECT 1 FROM forms WHERE id = ? OR slug = ?", (spec["id"], spec["slug"])).fetchone()
+        if exists:
+            continue
+        inserted_any = True
+        q_json = json.dumps(spec["questions"])
+        conn.execute(
+            """
+            INSERT INTO forms (id, title, description, slug, theme, status, questions, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 'published', ?, ?, ?)
+            """,
+            (
+                spec["id"],
+                spec["title"],
+                spec["description"],
+                spec["slug"],
+                json.dumps(spec["theme"]),
+                q_json,
+                now,
+                now,
+            ),
+        )
+        sync_form_questions(conn, spec["id"], spec["questions"])
+
+        for idx, (resp_id, ans_dict, dur_ms) in enumerate(spec["responses"]):
+            sess_id = f"seed-sess-{spec['id']}-{idx + 1}"
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO responses (id, form_id, answers, submitted_at, is_partial, session_id)
+                VALUES (?, ?, ?, ?, 0, ?)
+                """,
+                (resp_id, spec["id"], json.dumps(ans_dict), now, sess_id),
+            )
+            sync_response_answers(conn, resp_id, spec["id"], ans_dict, now)
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO form_events (id, form_id, session_id, event_type, question_id, duration_ms, created_at)
+                VALUES (?, ?, ?, 'view', '', 0, ?)
+                """,
+                (f"evt-view-{resp_id}", spec["id"], sess_id, now),
+            )
+            for q in spec["questions"]:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO form_events (id, form_id, session_id, event_type, question_id, duration_ms, created_at)
+                    VALUES (?, ?, ?, 'step', ?, 0, ?)
+                    """,
+                    (f"evt-step-{resp_id}-{q['id']}", spec["id"], sess_id, q["id"], now),
+                )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO form_events (id, form_id, session_id, event_type, question_id, duration_ms, created_at)
+                VALUES (?, ?, ?, 'complete', '', ?, ?)
+                """,
+                (f"evt-done-{resp_id}", spec["id"], sess_id, dur_ms, now),
+            )
+
+    if inserted_any:
+        conn.commit()
