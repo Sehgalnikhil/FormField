@@ -30,8 +30,16 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${instrumentSerif.variable} h-full scroll-smooth antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("formfield_theme_mode")==="dark"){document.documentElement.classList.add("dark");}}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#FAF9FB] text-[#191919] font-sans selection:bg-[#9B51E0]/30 selection:text-white">
         {children}
       </body>
