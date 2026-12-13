@@ -132,6 +132,107 @@ export function CentralCanvas({
             className="w-full bg-transparent text-[13.5px] font-normal text-[#6B6670] focus:outline-none placeholder:text-[#9CA3AF]"
           />
 
+          {/* Inline Choices / Dropdown / Yes-No Options Editor */}
+          {(activeQ.type === "multiple_choice" || activeQ.type === "yes_no") && (
+            <div className="pt-2 border-t border-[#F0EFF4] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6670]">
+                  {activeQ.variant === "dropdown" ? "Dropdown options" : "Answer choices"}
+                </span>
+                {activeQ.type !== "yes_no" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateQuestion(activeQ.id, {
+                        options: [
+                          ...activeQ.options,
+                          `Option ${activeQ.options.length + 1}`,
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-[7px] bg-[#F3EEFF] px-2.5 py-1 text-[11.5px] font-semibold text-[#6D28D9] hover:bg-[#EAE1FF] transition-colors"
+                  >
+                    <span>+ Add option</span>
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {activeQ.options.map((opt, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2 rounded-[8px] border border-[#E6E2F0] bg-[#FAF8FF] px-2.5 py-1.5 focus-within:border-[#6D28D9] focus-within:bg-white transition-colors"
+                  >
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[#F3EEFF] text-[10.5px] font-bold text-[#6D28D9]">
+                      {String.fromCharCode(65 + (idx % 26))}
+                    </span>
+                    <input
+                      type="text"
+                      value={opt}
+                      onChange={(e) => {
+                        const next = [...activeQ.options];
+                        next[idx] = e.target.value;
+                        onUpdateQuestion(activeQ.id, { options: next });
+                      }}
+                      aria-label={`Option ${idx + 1}`}
+                      className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-[#191919] focus:outline-none"
+                    />
+                    {activeQ.type !== "yes_no" && activeQ.options.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateQuestion(activeQ.id, {
+                            options: activeQ.options.filter((_, i) => i !== idx),
+                          })
+                        }
+                        aria-label={`Remove option ${idx + 1}`}
+                        className="rounded p-0.5 text-[#8E8A96] hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Inline Nested Fields Editor (Contact Info / Address / Question Group) */}
+          {activeQ.children && activeQ.children.length > 0 && (
+            <div className="pt-2 border-t border-[#F0EFF4] space-y-2">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B6670]">
+                Group fields ({activeQ.children.length})
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {activeQ.children.map((child, cIdx) => (
+                  <div
+                    key={child.id}
+                    onClick={() => onSelectChild?.(child.id)}
+                    className={`flex items-center gap-2 rounded-[8px] border px-2.5 py-1.5 cursor-pointer transition-colors ${
+                      selectedChildId === child.id
+                        ? "border-[#6D28D9] bg-[#F3EEFF]"
+                        : "border-[#E6E2F0] bg-[#FAF8FF] hover:bg-white"
+                    }`}
+                  >
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-white text-[10.5px] font-bold text-[#6D28D9] border border-[#E6E2F0]">
+                      {String.fromCharCode(65 + (cIdx % 26))}
+                    </span>
+                    <input
+                      type="text"
+                      value={child.title}
+                      onChange={(e) =>
+                        onUpdateChild?.(activeQ.id, child.id, {
+                          title: e.target.value,
+                        })
+                      }
+                      aria-label={`Field ${cIdx + 1} label`}
+                      className="min-w-0 flex-1 bg-transparent text-[12.5px] font-medium text-[#191919] focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {qIndex > 0 && (
             <div className="pt-1 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-[#8E8A96]">Recall:</span>
