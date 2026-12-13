@@ -157,6 +157,25 @@ def _init_schema(conn: sqlite3.Connection) -> None:
                 FOREIGN KEY (automation_id) REFERENCES automations(id) ON DELETE CASCADE
             );
             CREATE INDEX IF NOT EXISTS idx_automation_logs_auto_id ON automation_logs(automation_id);
+
+            CREATE TABLE IF NOT EXISTS pages (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                slug TEXT NOT NULL UNIQUE,
+                headline TEXT NOT NULL,
+                subheadline TEXT NOT NULL DEFAULT '',
+                cta_label TEXT NOT NULL DEFAULT 'Get started',
+                embedded_form_id TEXT NOT NULL DEFAULT '',
+                theme_preset TEXT NOT NULL DEFAULT 'plum',
+                hero_layout TEXT NOT NULL DEFAULT 'split',
+                accent_color TEXT NOT NULL DEFAULT '#3C323F',
+                bg_color TEXT NOT NULL DEFAULT '#FAF9FB',
+                highlights TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'draft',
+                views INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             """
         )
         conn.commit()

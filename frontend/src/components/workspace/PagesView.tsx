@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -17,27 +17,14 @@ import {
   Trash2,
   X,
   CheckCircle2,
-  ExternalLink,
   Mic,
   Send,
-  MousePointer2,
+  Pencil,
+  Copy,
+  Sparkles,
+  Loader2,
 } from "lucide-react";
-import { FormRecord } from "@/lib/api";
-
-export interface DemoPage {
-  id: string;
-  title: string;
-  slug: string;
-  headline: string;
-  subheadline: string;
-  ctaLabel: string;
-  embeddedFormId: string;
-  embeddedFormTitle: string;
-  embeddedFormSlug: string;
-  status: "published" | "draft";
-  views: number;
-  createdAt: string;
-}
+import { api, FormRecord, PageRecord } from "@/lib/api";
 
 interface PagesViewProps {
   forms: FormRecord[];
@@ -46,41 +33,90 @@ interface PagesViewProps {
   onExpandAi?: () => void;
 }
 
+const THEME_PRESETS: Array<{
+  id: PageRecord["themePreset"];
+  label: string;
+  bg: string;
+  accent: string;
+  text: string;
+}> = [
+  { id: "plum", label: "Plum Studio", bg: "#261F28", accent: "#FFFFFF", text: "#FFFFFF" },
+  { id: "olive", label: "Olive Editorial", bg: "#685B10", accent: "#D9F959", text: "#FAF9FB" },
+  { id: "midnight", label: "Midnight Neon", bg: "#0F172A", accent: "#38BDF8", text: "#F8FAFC" },
+  { id: "paper", label: "Minimal Paper", bg: "#FAF9FB", accent: "#3C323F", text: "#29252B" },
+];
+
+const HERO_LAYOUTS: Array<{ id: PageRecord["heroLayout"]; label: string; desc: string }> = [
+  { id: "split", label: "Split Hero + Form", desc: "Copy on left, embedded form on right" },
+  { id: "centered", label: "Centered Showcase", desc: "Centered headline above embedded form" },
+  { id: "banner", label: "Banner Focus", desc: "Compact editorial header + form card" },
+];
+
 export function PagesView({
   forms,
   workspaceName = "My workspace",
   aiCollapsed = false,
   onExpandAi,
 }: PagesViewProps) {
-  const [pages, setPages] = useState<DemoPage[]>([]);
+  const [pages, setPages] = useState<PageRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [privateOpen, setPrivateOpen] = useState(true);
   const [sharedOpen, setSharedOpen] = useState(true);
   const [sortBy, setSortBy] = useState<"date" | "title">("date");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [editingPage, setEditingPage] = useState<PageRecord | null>(null);
   const [learnOpen, setLearnOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [previewPage, setPreviewPage] = useState<DemoPage | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  // Create form state
+  // Studio editor fields
   const [newTitle, setNewTitle] = useState("");
+  const [newSlug, setNewSlug] = useState("");
   const [newHeadline, setNewHeadline] = useState("");
+  const [newSubheadline, setNewSubheadline] = useState("");
   const [newCta, setNewCta] = useState("Get matched");
   const [newFormId, setNewFormId] = useState(forms[0]?.id || "");
+  const [newPreset, setNewPreset] = useState<PageRecord["themePreset"]>("plum");
+  const [newLayout, setNewLayout] = useState<PageRecord["heroLayout"]>("split");
+  const [newHighlights, setNewHighlights] = useState<string[]>([
+    "Mobile-responsive conversational form",
+    "Instant CRM & contact syncing",
+    "Real-time analytics & conversion tracking",
+  ]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
-  };
+    window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listPages()
+      .then((rows) => {
+        if (!cancelled) setPages(rows);
+      })
+      .catch(() => {
+        // ignore
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = pages.filter((p) =>
       q
         ? p.title.toLowerCase().includes(q) ||
+          p.headline.toLowerCase().includes(q) ||
           p.embeddedFormTitle.toLowerCase().includes(q)
         : true
     );
@@ -90,66 +126,154 @@ export function PagesView({
     return list;
   }, [pages, searchQuery, sortBy]);
 
-  const openCreateModal = () => {
-    setNewFormId(forms[0]?.id || "");
-    setCreateOpen(true);
-  };
-
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const targetForm = forms.find((f) => f.id === newFormId) || forms[0];
-    const title = newTitle.trim() || "FitCo Membership Page";
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-
-    const item: DemoPage = {
-      id: `page-${Date.now()}`,
-      title,
-      slug: slug || `page-${Date.now()}`,
-      headline: newHeadline.trim() || "Find the perfect FitCo membership",
-      subheadline:
-        "Create landing pages to host your form, grow your business, and drive conversions.",
-      ctaLabel: newCta.trim() || "Get matched",
-      embeddedFormId: targetForm?.id || "form-fitco-lead-gen",
-      embeddedFormTitle: targetForm?.title || "FitCo Lead Generation",
-      embeddedFormSlug: targetForm?.slug || "fitco-lead-gen",
-      status: "draft",
-      views: 0,
-      createdAt: "Just now",
-    };
-
-    setPages((prev) => [item, ...prev]);
+  const openCreateStudio = () => {
+    setEditingPage(null);
     setNewTitle("");
+    setNewSlug("");
     setNewHeadline("");
-    setCreateOpen(false);
-    showToast(`Created page "${item.title}"`);
-  };
-
-  const togglePublish = (id: string) => {
-    setPages((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, status: p.status === "published" ? "draft" : "published" }
-          : p
-      )
+    setNewSubheadline(
+      "Create landing pages to host your form, grow your business, and drive conversions."
     );
+    setNewCta("Get matched");
+    setNewFormId(forms[0]?.id || "");
+    setNewPreset("plum");
+    setNewLayout("split");
+    setNewHighlights([
+      "Mobile-responsive conversational form",
+      "Instant CRM & contact syncing",
+      "Real-time analytics & conversion tracking",
+    ]);
+    setStudioOpen(true);
   };
 
-  const deletePage = (id: string) => {
-    setPages((prev) => prev.filter((p) => p.id !== id));
-    showToast("Page deleted");
+  const openEditStudio = (page: PageRecord) => {
+    setEditingPage(page);
+    setNewTitle(page.title);
+    setNewSlug(page.slug);
+    setNewHeadline(page.headline);
+    setNewSubheadline(page.subheadline);
+    setNewCta(page.ctaLabel);
+    setNewFormId(page.embeddedFormId || forms[0]?.id || "");
+    setNewPreset(page.themePreset || "plum");
+    setNewLayout(page.heroLayout || "split");
+    setNewHighlights(
+      page.highlights?.length
+        ? page.highlights
+        : ["Mobile-responsive conversational form", "Instant CRM syncing"]
+    );
+    setStudioOpen(true);
   };
+
+  const handleSaveStudio = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    const presetMeta =
+      THEME_PRESETS.find((t) => t.id === newPreset) || THEME_PRESETS[0];
+    const targetForm = forms.find((f) => f.id === newFormId) || forms[0];
+    const cleanHighlights = newHighlights.map((h) => h.trim()).filter(Boolean);
+
+    try {
+      if (editingPage) {
+        const updated = await api.updatePage(editingPage.id, {
+          title: newTitle.trim() || editingPage.title,
+          slug: newSlug.trim() || editingPage.slug,
+          headline: newHeadline.trim() || editingPage.headline,
+          subheadline: newSubheadline.trim(),
+          ctaLabel: newCta.trim() || "Get matched",
+          embeddedFormId: targetForm?.id || "",
+          themePreset: newPreset,
+          heroLayout: newLayout,
+          accentColor: presetMeta.accent,
+          bgColor: presetMeta.bg,
+          highlights: cleanHighlights,
+        });
+        setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        showToast(`Saved "${updated.title}"`);
+      } else {
+        const created = await api.createPage({
+          title: newTitle.trim() || "FormField Landing Page",
+          slug: newSlug.trim() || undefined,
+          headline:
+            newHeadline.trim() || "Build on-brand experiences in seconds",
+          subheadline: newSubheadline.trim(),
+          ctaLabel: newCta.trim() || "Get matched",
+          embeddedFormId: targetForm?.id || "",
+          themePreset: newPreset,
+          heroLayout: newLayout,
+          accentColor: presetMeta.accent,
+          bgColor: presetMeta.bg,
+          highlights: cleanHighlights,
+        });
+        setPages((prev) => [created, ...prev]);
+        showToast(`Created page "${created.title}"`);
+      }
+      setStudioOpen(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to save page");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const togglePublish = async (page: PageRecord) => {
+    const nextStatus = page.status === "published" ? "draft" : "published";
+    setPages((prev) =>
+      prev.map((p) => (p.id === page.id ? { ...p, status: nextStatus } : p))
+    );
+    try {
+      const updated = await api.updatePage(page.id, { status: nextStatus });
+      setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      showToast(
+        nextStatus === "published"
+          ? `Published "/p/${updated.slug}"`
+          : `Unpublished "${updated.title}"`
+      );
+    } catch (err) {
+      setPages((prev) =>
+        prev.map((p) => (p.id === page.id ? { ...p, status: page.status } : p))
+      );
+      showToast(err instanceof Error ? err.message : "Failed to update status");
+    }
+  };
+
+  const handleCopyPublicLink = async (page: PageRecord) => {
+    const url = `${window.location.origin}/p/${page.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(
+        page.status === "published"
+          ? "Public page link copied"
+          : "Link copied — publish page before sharing"
+      );
+    } catch {
+      showToast(url);
+    }
+  };
+
+  const deletePage = async (page: PageRecord) => {
+    const snapshot = pages;
+    setPages((prev) => prev.filter((p) => p.id !== page.id));
+    try {
+      await api.deletePage(page.id);
+      showToast("Page deleted");
+    } catch (err) {
+      setPages(snapshot);
+      showToast(err instanceof Error ? err.message : "Failed to delete page");
+    }
+  };
+
+  const activePresetMeta =
+    THEME_PRESETS.find((t) => t.id === newPreset) || THEME_PRESETS[0];
 
   return (
     <div className="flex-1 flex min-h-0 bg-white border-t border-[#E5E5E5]">
-      {/* Left Sidebar (matching exact Typeform Pages reference) */}
+      {/* Left Sidebar */}
       <aside className="hidden md:flex w-[229px] shrink-0 flex-col justify-between border-r border-[#E5E5E5] bg-white px-3 py-3.5">
         <div>
           <button
             type="button"
-            onClick={openCreateModal}
+            onClick={openCreateStudio}
             className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13px] font-medium text-white hover:bg-[#29252B] transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -162,7 +286,7 @@ export function PagesView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search"
+              placeholder="Search pages"
               className="h-[32px] w-full rounded-[7px] border border-transparent bg-transparent pl-8 pr-2 text-[12.5px] text-[#29252B] placeholder:text-[#666666] hover:bg-[#F6F6F6] focus:border-[#E5E5E5] focus:bg-white focus:outline-none"
             />
           </div>
@@ -247,7 +371,7 @@ export function PagesView({
           <div className="flex h-[52px] items-center justify-between border-b border-[#E5E5E5] pb-3 shrink-0">
             <div className="flex items-center gap-3">
               <h1 className="text-[20px] font-normal text-[#29252B] tracking-[-0.01em]">
-                {workspaceName}
+                {workspaceName} Pages
               </h1>
               <button
                 type="button"
@@ -301,22 +425,26 @@ export function PagesView({
             </div>
           </div>
 
-          {/* Empty State (exact reference) vs Created Pages */}
-          {filtered.length === 0 ? (
+          {/* Loading / Empty State / Pages List & Grid */}
+          {loading ? (
+            <div className="flex-1 flex items-center justify-center text-[13px] text-[#666666]">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Loading pages...
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="flex-1 flex items-center justify-center py-12">
               <div className="flex flex-col md:flex-row items-center gap-10 md:gap-12 max-w-[740px]">
-                {/* Left Copy + CTA */}
                 <div className="max-w-[300px] text-left">
                   <h2 className="text-[22px] font-normal text-[#29252B] tracking-[-0.01em] leading-[28px]">
                     Build on-brand webpages in seconds
                   </h2>
                   <p className="mt-2.5 text-[13px] leading-[19px] text-[#555555]">
-                    Create landing pages to host your form, grow your business,
-                    and drive conversions.
+                    Create landing pages to host your form, customize layout and
+                    themes, and publish to a shareable URL.
                   </p>
                   <button
                     type="button"
-                    onClick={openCreateModal}
+                    onClick={openCreateStudio}
                     className="mt-5 inline-flex h-[34px] items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#29252B] transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -333,7 +461,7 @@ export function PagesView({
                   </p>
                 </div>
 
-                {/* Right Olive-Gold Webpage Mockup Card */}
+                {/* Olive-Gold Preview Card */}
                 <div
                   aria-hidden="true"
                   className="relative h-[222px] w-[336px] shrink-0 overflow-hidden rounded-[12px] p-4 shadow-sm"
@@ -342,271 +470,454 @@ export function PagesView({
                       "linear-gradient(135deg, #B9C73A 0%, #8A7A1C 52%, #685B10 100%)",
                   }}
                 >
-                  {/* Translucent Webpage Frame */}
                   <div className="h-full w-full rounded-[8px] border border-white/25 bg-white/10 p-3 backdrop-blur-[2px]">
-                    {/* Mini Navbar */}
                     <div className="flex items-center justify-between text-white/95">
                       <span className="text-[9px] font-semibold italic tracking-tight">
-                        FitCo
+                        FormField Page
                       </span>
                       <div className="flex items-center gap-2 text-[6.5px] text-white/80">
-                        <span>About</span>
-                        <span>Pricing</span>
-                        <span>Login</span>
-                        <span>Sign up</span>
+                        <span>Overview</span>
+                        <span>Form</span>
                       </div>
                     </div>
-
-                    {/* Hero Photo Card */}
-                    <div className="relative mt-2 h-[96px] w-full overflow-hidden rounded-[6px] bg-[#2D251C]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/showcase/feature-forms.jpg"
-                        alt=""
-                        className="h-full w-full object-cover opacity-75"
-                      />
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/25 px-3 text-center">
-                        <p className="text-[11px] font-semibold leading-[14px] text-white">
-                          Find the perfect
-                          <br />
-                          FitCo membership
-                        </p>
-                        <div className="relative mt-2 inline-flex items-center">
-                          <span className="rounded-[4px] bg-[#D9F959] px-2.5 py-0.5 text-[7px] font-semibold text-[#29252B] shadow-sm">
-                            Get matched
-                          </span>
-                          <MousePointer2 className="ml-[-4px] mt-3 h-3.5 w-3.5 fill-white text-[#29252B]" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Lower Content Row */}
-                    <div className="mt-2.5 flex items-center gap-2.5">
-                      <div className="h-[42px] w-[86px] shrink-0 overflow-hidden rounded-[4px] bg-[#3E3524]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src="/showcase/feature-growth.jpg"
-                          alt=""
-                          className="h-full w-full object-cover opacity-85"
-                        />
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <p className="text-[6.5px] font-medium text-white/95">
-                          Discover our memberships
-                        </p>
-                        <div className="h-1 w-full rounded-full bg-white/30" />
-                        <div className="h-1 w-4/5 rounded-full bg-white/25" />
-                        <div className="h-1 w-3/5 rounded-full bg-white/20" />
-                      </div>
+                    <div className="mt-4 space-y-1.5 text-white">
+                      <p className="text-[12px] font-medium leading-tight">
+                        Host your form on a custom landing page
+                      </p>
+                      <p className="text-[8.5px] opacity-80">
+                        Live embeds, theme presets, and view analytics.
+                      </p>
+                      <span className="mt-2 inline-block rounded bg-[#D9F959] px-2 py-0.5 text-[8px] font-semibold text-[#29252B]">
+                        Get matched →
+                      </span>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
-          ) : viewMode === "list" ? (
-            <div className="mt-4 divide-y divide-[#EFEFEF] rounded-[10px] border border-[#E5E5E5] bg-white">
-              {filtered.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[#FAFAFA]"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#E6F4F4] text-[#137A7F]">
-                      <Layout className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-medium text-[#29252B]">
-                        {p.title}
-                      </p>
-                      <p className="text-[12px] text-[#666666]">
-                        Embeds:{" "}
-                        <Link
-                          href={`/builder/${p.embeddedFormId}`}
-                          className="font-medium text-[#3C323F] hover:underline"
-                        >
-                          {p.embeddedFormTitle}
-                        </Link>{" "}
-                        · Created {p.createdAt}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => togglePublish(p.id)}
-                      className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-medium ${
-                        p.status === "published"
-                          ? "bg-[#E6F4F4] text-[#137A7F]"
-                          : "bg-[#F0F0F0] text-[#666666]"
-                      }`}
-                    >
-                      {p.status === "published" ? "Published" : "Draft"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPage(p)}
-                      className="flex items-center gap-1 rounded-[7px] border border-[#E5E5E5] bg-white px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F6F6F6]"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>Preview</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deletePage(p.id)}
-                      className="rounded-[6px] p-1.5 text-[#777777] hover:bg-rose-50 hover:text-rose-600"
-                      aria-label={`Delete ${p.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
           ) : (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-col justify-between rounded-[12px] border border-[#E5E5E5] bg-white p-4"
+            <div className="py-5">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-[12.5px] text-[#666666]">
+                  {filtered.length} landing page{filtered.length === 1 ? "" : "s"}
+                </p>
+                <button
+                  type="button"
+                  onClick={openCreateStudio}
+                  className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
                 >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          p.status === "published"
-                            ? "bg-[#E6F4F4] text-[#137A7F]"
-                            : "bg-[#F0F0F0] text-[#666666]"
-                        }`}
-                      >
-                        {p.status === "published" ? "Published" : "Draft"}
-                      </span>
-                      <span className="text-[11.5px] text-[#777777]">
-                        {p.createdAt}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-[14px] font-medium text-[#29252B]">
-                      {p.title}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-[12.5px] text-[#666666]">
-                      {p.headline}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between border-t border-[#F0F0F0] pt-3">
-                    <span className="truncate text-[11.5px] text-[#777777]">
-                      {p.embeddedFormTitle}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPage(p)}
-                      className="flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F6F6F6]"
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create page</span>
+                </button>
+              </div>
+
+              {viewMode === "list" ? (
+                <div className="divide-y divide-[#EFEFEF] rounded-[10px] border border-[#E5E5E5] bg-white">
+                  {filtered.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[#FAFAFA]"
                     >
-                      <Eye className="h-3 w-3" />
-                      Preview
-                    </button>
-                  </div>
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-white"
+                          style={{ backgroundColor: p.bgColor || "#261F28" }}
+                        >
+                          <Layout className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="truncate text-[13.5px] font-medium text-[#29252B]">
+                              {p.title}
+                            </p>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                                p.status === "published"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-[#F3F3F3] text-[#666666]"
+                              }`}
+                            >
+                              {p.status === "published" ? "Live" : "Draft"}
+                            </span>
+                          </div>
+                          <p className="truncate text-[12px] text-[#666666]">
+                            /p/{p.slug} · Embedded:{" "}
+                            {p.embeddedFormId ? (
+                              <Link
+                                href={`/builder/${p.embeddedFormId}`}
+                                className="text-[#3C323F] font-medium hover:underline"
+                              >
+                                {p.embeddedFormTitle}
+                              </Link>
+                            ) : (
+                              <span>{p.embeddedFormTitle}</span>
+                            )}{" "}
+                            · {p.views} views
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditStudio(p)}
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F3F3F3]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyPublicLink(p)}
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F3F3F3]"
+                          title="Copy /p/[slug] link"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                        {p.status === "published" ? (
+                          <a
+                            href={`/p/${p.slug}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F3F3F3]"
+                          >
+                            <Eye className="h-3 w-3" />
+                            Open
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openEditStudio(p)}
+                            className="inline-flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F3F3F3]"
+                          >
+                            <Eye className="h-3 w-3" />
+                            Preview
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void togglePublish(p)}
+                          className="inline-flex items-center gap-1 rounded-[6px] border border-[#E5E5E5] px-2.5 py-1 text-[12px] text-[#29252B] hover:bg-[#F3F3F3]"
+                        >
+                          <Globe className="h-3 w-3" />
+                          {p.status === "published" ? "Unpublish" : "Publish"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deletePage(p)}
+                          aria-label={`Delete ${p.title}`}
+                          className="rounded-[6px] p-1 text-[#777777] hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filtered.map((p) => (
+                    <div
+                      key={p.id}
+                      className="rounded-[12px] border border-[#E5E5E5] bg-white overflow-hidden flex flex-col justify-between"
+                    >
+                      <div
+                        className="p-4 text-white"
+                        style={{ backgroundColor: p.bgColor || "#261F28" }}
+                      >
+                        <div className="flex items-center justify-between text-[11px] opacity-80">
+                          <span>{p.themePreset} · {p.heroLayout}</span>
+                          <span>{p.views} views</span>
+                        </div>
+                        <h3 className="mt-2 font-medium text-[15px] truncate">
+                          {p.title}
+                        </h3>
+                        <p className="mt-1 text-[12px] opacity-80 line-clamp-2">
+                          {p.headline}
+                        </p>
+                      </div>
+                      <div className="p-3 flex items-center justify-between gap-2 bg-white">
+                        <span className="text-[11px] text-[#666666] truncate">
+                          /p/{p.slug}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditStudio(p)}
+                            className="rounded px-2 py-1 text-[11.5px] border border-[#E5E5E5] hover:bg-[#F3F3F3]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void togglePublish(p)}
+                            className="rounded px-2 py-1 text-[11.5px] bg-[#3C323F] text-white"
+                          >
+                            {p.status === "published" ? "Live" : "Publish"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
       </main>
 
-      {/* Create Landing Page Modal */}
-      {createOpen && (
+      {/* Deep Page Studio Modal (Create & Edit with Live Preview) */}
+      {studioOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
           role="dialog"
           aria-modal="true"
         >
           <form
-            onSubmit={handleCreate}
-            className="w-full max-w-md rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl"
+            onSubmit={handleSaveStudio}
+            className="w-full max-w-[920px] max-h-[90vh] overflow-y-auto rounded-[14px] border border-[#E5E5E5] bg-white p-5 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold text-[#29252B]">
-                Create landing page
-              </h2>
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#8F43EE]" />
+                <h2 className="text-[16px] font-semibold text-[#29252B]">
+                  {editingPage ? `Edit Page — ${editingPage.title}` : "Create FormField Page"}
+                </h2>
+              </div>
               <button
                 type="button"
-                onClick={() => setCreateOpen(false)}
+                onClick={() => setStudioOpen(false)}
                 className="rounded-[6px] p-1 text-[#666666] hover:bg-[#F3F3F3]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="block text-[12px] font-medium text-[#29252B]">
-                  Page title
-                </label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g., FitCo Membership Page"
-                  className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
-                  autoFocus
-                />
+            <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Editor Controls */}
+              <div className="lg:col-span-6 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#29252B]">
+                      Page name
+                    </label>
+                    <input
+                      type="text"
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="e.g., FitCo Membership"
+                      className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                      autoFocus
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#29252B]">
+                      URL slug
+                    </label>
+                    <input
+                      type="text"
+                      value={newSlug}
+                      onChange={(e) => setNewSlug(e.target.value)}
+                      placeholder="auto-generated"
+                      className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Hero headline
+                  </label>
+                  <input
+                    type="text"
+                    value={newHeadline}
+                    onChange={(e) => setNewHeadline(e.target.value)}
+                    placeholder="Find the perfect plan in 60 seconds"
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Subheadline
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={newSubheadline}
+                    onChange={(e) => setNewSubheadline(e.target.value)}
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12.5px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#29252B]">
+                      Embedded form
+                    </label>
+                    <select
+                      value={newFormId}
+                      onChange={(e) => setNewFormId(e.target.value)}
+                      className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-2.5 py-1.5 text-[12.5px] focus:border-[#3C323F] focus:outline-none"
+                    >
+                      {forms.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#29252B]">
+                      CTA button label
+                    </label>
+                    <input
+                      type="text"
+                      value={newCta}
+                      onChange={(e) => setNewCta(e.target.value)}
+                      className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[13px] focus:border-[#3C323F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B] mb-1">
+                    Theme preset
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {THEME_PRESETS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setNewPreset(t.id)}
+                        className={`flex items-center gap-2 rounded-[7px] border px-2.5 py-1.5 text-[12px] ${
+                          newPreset === t.id
+                            ? "border-[#3C323F] bg-[#F6F6F8] font-medium"
+                            : "border-[#E5E5E5] hover:bg-[#FAFAFA]"
+                        }`}
+                      >
+                        <span
+                          className="h-3.5 w-3.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: t.bg }}
+                        />
+                        <span>{t.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B] mb-1">
+                    Hero layout
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {HERO_LAYOUTS.map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => setNewLayout(l.id)}
+                        className={`rounded-[7px] border px-2.5 py-1.5 text-left text-[11.5px] ${
+                          newLayout === l.id
+                            ? "border-[#3C323F] bg-[#F6F6F8] font-medium"
+                            : "border-[#E5E5E5] hover:bg-[#FAFAFA]"
+                        }`}
+                      >
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#29252B]">
+                    Key highlights (one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newHighlights.join("\n")}
+                    onChange={(e) => setNewHighlights(e.target.value.split("\n"))}
+                    className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12px] focus:border-[#3C323F] focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-[12px] font-medium text-[#29252B]">
-                  Hero headline
-                </label>
-                <input
-                  type="text"
-                  value={newHeadline}
-                  onChange={(e) => setNewHeadline(e.target.value)}
-                  placeholder="e.g., Find the perfect FitCo membership"
-                  className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#29252B]">
-                  Embedded form
-                </label>
-                <select
-                  value={newFormId}
-                  onChange={(e) => setNewFormId(e.target.value)}
-                  className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
+              {/* Right Live Mini Preview */}
+              <div className="lg:col-span-6 flex flex-col">
+                <span className="text-[11.5px] font-medium text-[#666666] mb-1.5">
+                  Live Page Preview
+                </span>
+                <div
+                  className="flex-1 rounded-[12px] p-5 flex flex-col justify-between border border-black/10"
+                  style={{
+                    backgroundColor: activePresetMeta.bg,
+                    color: activePresetMeta.text,
+                  }}
                 >
-                  {forms.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#29252B]">
-                  CTA button label
-                </label>
-                <input
-                  type="text"
-                  value={newCta}
-                  onChange={(e) => setNewCta(e.target.value)}
-                  className="mt-1 w-full rounded-[7px] border border-[#E5E5E5] px-3 py-2 text-[13px] focus:border-[#3C323F] focus:outline-none"
-                />
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[11px] opacity-80">
+                      <span className="font-semibold">
+                        {newTitle || "FormField Page"}
+                      </span>
+                      <span>{newLayout} layout</span>
+                    </div>
+                    <h3 className="font-display-serif text-[22px] leading-tight">
+                      {newHeadline || "Build on-brand experiences in seconds"}
+                    </h3>
+                    <p className="text-[12px] opacity-80">
+                      {newSubheadline ||
+                        "Create landing pages to host your form and drive conversions."}
+                    </p>
+                    <ul className="space-y-1 text-[11.5px] pt-1">
+                      {newHighlights
+                        .map((h) => h.trim())
+                        .filter(Boolean)
+                        .slice(0, 3)
+                        .map((h, i) => (
+                          <li key={i} className="flex items-center gap-1.5">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                            <span>{h}</span>
+                          </li>
+                        ))}
+                    </ul>
+                    <span
+                      className="inline-block rounded-[7px] px-3.5 py-1.5 text-[12px] font-semibold"
+                      style={{
+                        backgroundColor: activePresetMeta.accent,
+                        color:
+                          activePresetMeta.id === "paper" ? "#FFFFFF" : "#261F28",
+                      }}
+                    >
+                      {newCta || "Get matched"} →
+                    </span>
+                  </div>
+                  <div className="mt-4 rounded-[8px] border border-current/20 bg-current/[0.06] p-3 text-[11.5px]">
+                    Embedded Form:{" "}
+                    <strong>
+                      {forms.find((f) => f.id === newFormId)?.title ||
+                        "Select a form"}
+                    </strong>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2 border-t border-[#E5E5E5] pt-4">
               <button
                 type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-[7px] border border-[#E5E5E5] px-3 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F6F6F6]"
+                onClick={() => setStudioOpen(false)}
+                className="rounded-[7px] border border-[#E5E5E5] px-3.5 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#F6F6F6]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+                disabled={saving}
+                className="rounded-[7px] bg-[#3C323F] px-4 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B] disabled:opacity-60"
               >
-                Create landing page
+                {saving
+                  ? "Saving..."
+                  : editingPage
+                  ? "Save page"
+                  : "Create page"}
               </button>
             </div>
           </form>
@@ -621,9 +932,9 @@ export function PagesView({
           aria-modal="true"
         >
           <div className="w-full max-w-md rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
               <h2 className="text-[15px] font-semibold text-[#29252B]">
-                About Formfield Pages (Demo)
+                About FormField Pages
               </h2>
               <button
                 type="button"
@@ -633,21 +944,34 @@ export function PagesView({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#555555]">
-              Formfield Pages lets you create on-brand landing pages that embed
-              any of your published forms. Customize your headline, select a
-              form from your workspace, and preview the live experience.
-            </p>
+            <div className="mt-3 space-y-2.5 text-[13px] text-[#444444]">
+              <p>
+                Pages turn any published FormField form into a shareable landing
+                page at <code>/p/[slug]</code> with custom themes, hero layouts,
+                and embedded live forms.
+              </p>
+              <ul className="space-y-1.5 text-[12.5px]">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Persists to SQLite / Turso database</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Tracks public landing page views</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Embeds live forms directly on the page</span>
+                </li>
+              </ul>
+            </div>
             <div className="mt-4 flex justify-end">
               <button
                 type="button"
-                onClick={() => {
-                  setLearnOpen(false);
-                  openCreateModal();
-                }}
-                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+                onClick={() => setLearnOpen(false)}
+                className="rounded-[7px] bg-[#3C323F] px-3.5 py-1.5 text-[12.5px] font-medium text-white"
               >
-                Create landing page
+                Got it
               </button>
             </div>
           </div>
@@ -662,9 +986,9 @@ export function PagesView({
           aria-modal="true"
         >
           <div className="w-full max-w-sm rounded-[12px] border border-[#E5E5E5] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
               <h2 className="text-[15px] font-semibold text-[#29252B]">
-                Invite team members (Demo)
+                Team collaboration (Coming Soon)
               </h2>
               <button
                 type="button"
@@ -674,8 +998,8 @@ export function PagesView({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2.5 text-[13px] text-[#555555]">
-              Team invitations are a placeholder in this local demo workspace.
+            <p className="mt-3 text-[12.5px] leading-relaxed text-[#555555]">
+              Multi-user workspace invitations are outside the core demo scope.
             </p>
             <div className="mt-4 flex justify-end">
               <button
@@ -690,56 +1014,10 @@ export function PagesView({
         </div>
       )}
 
-      {/* Page Preview Modal */}
-      {previewPage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-2xl overflow-hidden rounded-[12px] border border-[#E5E5E5] bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#E5E5E5] bg-[#F6F6F6] px-4 py-2.5">
-              <div className="flex items-center gap-2 text-[12.5px] text-[#555555]">
-                <Globe className="h-3.5 w-3.5" />
-                <span>formfield.local/pages/{previewPage.slug}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewPage(null)}
-                className="rounded-[6px] p-1 text-[#666666] hover:bg-[#E5E5E5]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="p-8 text-center">
-              <span className="rounded-full bg-[#F4EDFC] px-2.5 py-0.5 text-[11px] font-medium text-[#8F43EE]">
-                Formfield Page Preview (Demo)
-              </span>
-              <h2 className="mt-4 text-[26px] font-medium text-[#29252B]">
-                {previewPage.headline}
-              </h2>
-              <p className="mx-auto mt-2 max-w-md text-[14px] text-[#666666]">
-                {previewPage.subheadline}
-              </p>
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <Link
-                  href={`/f/${previewPage.embeddedFormSlug}`}
-                  className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#3C323F] px-5 py-2.5 text-[13.5px] font-medium text-white hover:bg-[#29252B]"
-                >
-                  <span>{previewPage.ctaLabel}</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-[8px] bg-[#29252B] px-3.5 py-2 text-[12.5px] text-white shadow-lg">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-          <span>{toast}</span>
+        <div className="fixed bottom-5 right-5 z-50 rounded-[8px] bg-[#29252B] px-4 py-2 text-[12.5px] font-medium text-white shadow-lg">
+          {toast}
         </div>
       )}
     </div>

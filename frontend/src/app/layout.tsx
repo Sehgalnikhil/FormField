@@ -17,7 +17,7 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Typeform Clone: Forms & Automated Workflows, Powered by AI",
+  title: "FormField: Forms & Automated Workflows, Powered by AI",
   description:
     "Independent educational clone of the Typeform landing page and full-stack form builder.",
 };

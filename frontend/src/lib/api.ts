@@ -69,6 +69,28 @@ export interface AutomationRecord {
   logs: AutomationLog[];
 }
 
+export interface PageRecord {
+  id: string;
+  title: string;
+  slug: string;
+  headline: string;
+  subheadline: string;
+  ctaLabel: string;
+  embeddedFormId: string;
+  embeddedFormTitle: string;
+  embeddedFormSlug: string;
+  themePreset: "plum" | "olive" | "midnight" | "paper";
+  heroLayout: "split" | "centered" | "banner";
+  accentColor: string;
+  bgColor: string;
+  highlights: string[];
+  status: "draft" | "published";
+  views: number;
+  createdAt: string;
+  updatedAt: string;
+  embeddedForm?: FormRecord | null;
+}
+
 export interface ContactRecord {
   id: string;
   name: string;
@@ -336,4 +358,49 @@ export const api = {
     request<{ deleted: boolean; id: string }>(`/api/automations/${id}`, {
       method: "DELETE",
     }),
+  listPages: () => request<PageRecord[]>("/api/pages"),
+  createPage: (data: {
+    title: string;
+    slug?: string;
+    headline?: string;
+    subheadline?: string;
+    ctaLabel?: string;
+    embeddedFormId?: string;
+    themePreset?: PageRecord["themePreset"];
+    heroLayout?: PageRecord["heroLayout"];
+    accentColor?: string;
+    bgColor?: string;
+    highlights?: string[];
+  }) =>
+    request<PageRecord>("/api/pages", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updatePage: (
+    id: string,
+    data: Partial<{
+      title: string;
+      slug: string;
+      headline: string;
+      subheadline: string;
+      ctaLabel: string;
+      embeddedFormId: string;
+      themePreset: PageRecord["themePreset"];
+      heroLayout: PageRecord["heroLayout"];
+      accentColor: string;
+      bgColor: string;
+      highlights: string[];
+      status: "draft" | "published";
+    }>
+  ) =>
+    request<PageRecord>(`/api/pages/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deletePage: (id: string) =>
+    request<{ deleted: boolean; id: string }>(`/api/pages/${id}`, {
+      method: "DELETE",
+    }),
+  getPublicPage: (slug: string) =>
+    request<PageRecord>(`/api/public/pages/${encodeURIComponent(slug)}`),
 };
