@@ -109,6 +109,40 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8008
 | `GET` | `/api/contacts` | List contacts from SQLite |
 | `POST` | `/api/contacts` | Create a contact in SQLite |
 | `DELETE` | `/api/contacts/{id}` | Delete a contact |
+| `GET` | `/api/mcp` | MCP server metadata and tool manifest |
+| `POST` | `/api/mcp` | JSON-RPC 2.0 MCP endpoint (`initialize`, `tools/list`, `tools/call`) |
+
+---
+
+## Database Schema
+
+SQLite (`backend/typeform_clone.db`) uses four relational tables defined in `backend/database.py` with `PRAGMA foreign_keys = ON`:
+
+1. **`forms`**
+   - `id` (`TEXT PRIMARY KEY`), `title` (`TEXT NOT NULL`), `description` (`TEXT NOT NULL DEFAULT ''`)
+   - `slug` (`TEXT NOT NULL UNIQUE`), `status` (`TEXT NOT NULL DEFAULT 'draft'`)
+   - `theme` (`TEXT NOT NULL`, JSON object for colors, fonts, welcome/ending screens, and webhook URL)
+   - `questions` (`TEXT NOT NULL`, JSON array of question objects, options, validation, and branching rules)
+   - `created_at` (`TEXT NOT NULL`), `updated_at` (`TEXT NOT NULL`)
+2. **`responses`**
+   - `id` (`TEXT PRIMARY KEY`), `form_id` (`TEXT NOT NULL`, `FOREIGN KEY -> forms(id) ON DELETE CASCADE`)
+   - `answers` (`TEXT NOT NULL`, JSON map of `question_id -> answer` and optional `__score`)
+   - `submitted_at` (`TEXT NOT NULL`), `is_partial` (`INTEGER NOT NULL DEFAULT 0`), `session_id` (`TEXT NOT NULL DEFAULT ''`)
+3. **`contacts`**
+   - `id` (`TEXT PRIMARY KEY`), `name` (`TEXT NOT NULL`), `email` (`TEXT NOT NULL`)
+   - `source` (`TEXT NOT NULL DEFAULT 'manual'`), `list_name` (`TEXT NOT NULL DEFAULT 'All contacts'`), `created_at` (`TEXT NOT NULL`)
+4. **`form_events`**
+   - `id` (`TEXT PRIMARY KEY`), `form_id` (`TEXT NOT NULL`, `FOREIGN KEY -> forms(id) ON DELETE CASCADE`)
+   - `session_id` (`TEXT NOT NULL`), `event_type` (`TEXT NOT NULL`), `question_id` (`TEXT NOT NULL DEFAULT ''`)
+   - `duration_ms` (`INTEGER NOT NULL DEFAULT 0`), `created_at` (`TEXT NOT NULL`)
+
+---
+
+## Assumptions Made
+
+- **Single-tenant local creator session**: Authentication uses a lightweight local demo session (`localStorage`) so evaluators can test the full creator and respondent flows without external OAuth setup; public forms (`/f/[slug]`) require no login.
+- **SQLite persistence**: Chosen for zero-config local evaluation; `questions`, `theme`, and `answers` are stored as structured JSON columns inside `forms` and `responses` to support flexible, schema-evolving question types and logic jumps.
+- **Local AI & integrations**: Prompt-to-form scaffolding and MCP tool calls execute deterministically against local FastAPI + SQLite without requiring paid external LLM keys.
 
 ---
 
