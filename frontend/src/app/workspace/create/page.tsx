@@ -584,7 +584,11 @@ export default function CreateFormScreen() {
         open={elementsOpen}
         initialTab={elementsTab}
         busy={busy}
-        onClose={() => setElementsOpen(false)}
+        error={error}
+        onClose={() => {
+          setElementsOpen(false);
+          setError(null);
+        }}
         onSelectElement={handleSelectElement}
         onImportQuestions={handleImportQuestions}
         onGenerateWithAI={handlePromptGenerate}

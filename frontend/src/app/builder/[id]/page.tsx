@@ -1642,7 +1642,7 @@ function BuilderContent() {
       <FormElementsModal
         open={elementsModalOpen}
         initialTab="elements"
-        busy={saving}
+        busy={false}
         onClose={() => setElementsModalOpen(false)}
         onSelectElement={(payload: SelectedElementPayload) => {
           if (payload.special === "welcome") {

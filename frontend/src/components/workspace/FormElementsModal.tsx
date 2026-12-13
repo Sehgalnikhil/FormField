@@ -425,6 +425,7 @@ interface FormElementsModalProps {
   open: boolean;
   initialTab?: FormElementsTab;
   busy?: boolean;
+  error?: string | null;
   onClose: () => void;
   onSelectElement: (payload: SelectedElementPayload) => Promise<void> | void;
   onImportQuestions: (questions: QuestionItem[]) => Promise<void> | void;
@@ -440,6 +441,7 @@ function FormElementsModalInner({
   open,
   initialTab = "elements",
   busy = false,
+  error = null,
   onClose,
   onSelectElement,
   onImportQuestions,
@@ -450,14 +452,24 @@ function FormElementsModalInner({
   const [importText, setImportText] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingLabel, setPendingLabel] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose, busy]);
+
+  const activePendingLabel = busy ? pendingLabel : null;
 
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) {
-        onClose();
+      if (e.key === "Escape" && !busyRef.current) {
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -465,7 +477,7 @@ function FormElementsModalInner({
       window.removeEventListener("keydown", onKeyDown);
       prevFocus?.focus?.();
     };
-  }, [open, busy, onClose]);
+  }, [open]);
 
   const filteredByCategory = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -541,20 +553,34 @@ function FormElementsModalInner({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => !busy && onClose()}
-            aria-label="Close modal"
-            className="rounded-[6px] p-1.5 text-[#66636A] hover:bg-[#EFEFEF] hover:text-[#29252B]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {busy && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3ECF8] px-2.5 py-1 text-[11px] font-medium text-[#5B21B6]">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                {activePendingLabel ? `Adding ${activePendingLabel}…` : "Creating form…"}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => !busy && onClose()}
+              aria-label="Close modal"
+              className="rounded-[6px] p-1.5 text-[#66636A] hover:bg-[#EFEFEF] hover:text-[#29252B]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Notice banner for Soon items */}
-        {notice && (
-          <div className="border-b border-[#E5E5E5] bg-[#FAF6FE] px-5 py-2 text-[12px] text-[#5B21B6]">
-            {notice}
+        {/* Notice or error banner */}
+        {(error || notice) && (
+          <div
+            className={`border-b px-5 py-2 text-[12px] ${
+              error
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-[#E5E5E5] bg-[#FAF6FE] text-[#5B21B6]"
+            }`}
+          >
+            {error || notice}
           </div>
         )}
 
@@ -683,6 +709,7 @@ function FormElementsModalInner({
                             type="button"
                             disabled={busy}
                             onClick={() => {
+                              setPendingLabel(el.label);
                               onSelectElement({
                                 type: el.type,
                                 label: el.label,
