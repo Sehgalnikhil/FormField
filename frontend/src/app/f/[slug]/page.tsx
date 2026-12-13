@@ -499,17 +499,40 @@ function PublicFormContent() {
     [answers, currentQ, step, questions.length, advanceWithAnswers]
   );
 
-  // Global keyboard shortcuts (A-Z for choices, 1-5 for rating, Enter to continue)
+  // Global keyboard shortcuts (ArrowUp/ArrowDown, W/S, Enter, A-Z choices, 0-9 rating)
   useEffect(() => {
     if (!form || loading || submitted || layoutMode === "classic") return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "Enter" && !onWelcome && currentQ) {
+          e.preventDefault();
+          handleNext();
+        }
+        return;
+      }
+      if (e.altKey) return;
+
       const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const inputType =
+        target instanceof HTMLInputElement ? target.type : "";
       const isTyping =
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      const allowVerticalArrows =
+        tag !== "TEXTAREA" && tag !== "SELECT" && inputType !== "number";
+
+      if (e.key === "Escape") {
+        setError(null);
+        return;
+      }
 
       if (onWelcome) {
-        if (e.key === "Enter") {
+        if (
+          e.key === "Enter" ||
+          e.key === "ArrowDown" ||
+          e.key === "ArrowRight" ||
+          e.key === " "
+        ) {
           e.preventDefault();
           setDirection(1);
           setOnWelcome(false);
@@ -518,6 +541,30 @@ function PublicFormContent() {
       }
 
       if (!currentQ) return;
+
+      if (e.key === "ArrowDown" && allowVerticalArrows) {
+        e.preventDefault();
+        handleNext();
+        return;
+      }
+
+      if (e.key === "ArrowUp" && allowVerticalArrows) {
+        e.preventDefault();
+        handlePrev();
+        return;
+      }
+
+      if (!isTyping && e.key === "ArrowRight") {
+        e.preventDefault();
+        handleNext();
+        return;
+      }
+
+      if (!isTyping && e.key === "ArrowLeft") {
+        e.preventDefault();
+        handlePrev();
+        return;
+      }
 
       if (!isTyping && e.key === "Enter") {
         e.preventDefault();
@@ -540,16 +587,43 @@ function PublicFormContent() {
             } else {
               selectSingleAndMaybeAdvance(opt);
             }
+            return;
           }
-        } else if (currentQ.type === "yes_no") {
+        }
+        if (currentQ.type === "yes_no") {
           if (upper === "Y" && choiceOptions[0]) {
             e.preventDefault();
             selectSingleAndMaybeAdvance(choiceOptions[0]);
-          } else if (upper === "N" && choiceOptions[1]) {
+            return;
+          }
+          if (upper === "N" && choiceOptions[1]) {
             e.preventDefault();
             selectSingleAndMaybeAdvance(choiceOptions[1]);
+            return;
           }
         }
+        if (upper === "W") {
+          e.preventDefault();
+          handlePrev();
+          return;
+        }
+        if (upper === "S") {
+          e.preventDefault();
+          handleNext();
+          return;
+        }
+      }
+
+      if (!isTyping && (e.key === "w" || e.key === "W")) {
+        e.preventDefault();
+        handlePrev();
+        return;
+      }
+
+      if (!isTyping && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        handleNext();
+        return;
       }
 
       if (!isTyping && currentQ.type === "rating") {
@@ -576,6 +650,7 @@ function PublicFormContent() {
     currentQ,
     choiceOptions,
     handleNext,
+    handlePrev,
     toggleMultiChoice,
     selectSingleAndMaybeAdvance,
   ]);
@@ -1752,25 +1827,36 @@ function PublicFormContent() {
             <span />
           )}
           {form.theme.showNavigationArrows !== false && (
-            <div className="inline-flex overflow-hidden rounded-[9px] border border-current/25 bg-current/[0.04] backdrop-blur-sm">
-              <button
-                type="button"
-                disabled={step === 0}
-                onClick={handlePrev}
-                aria-label="Previous question"
-                className="p-2 hover:bg-current/15 disabled:opacity-30 transition-colors"
-              >
-                <ChevronUp className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                disabled={step >= questions.length - 1}
-                onClick={handleNext}
-                aria-label="Next question"
-                className="p-2 border-l border-current/25 hover:bg-current/15 disabled:opacity-30 transition-colors"
-              >
-                <ChevronDown className="h-4 w-4" />
-              </button>
+            <div className="flex items-center gap-2.5">
+              <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] opacity-60">
+                <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px]">↑</kbd>
+                <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px]">↓</kbd>
+                <span>or</span>
+                <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px]">W</kbd>
+                <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px]">S</kbd>
+              </span>
+              <div className="inline-flex overflow-hidden rounded-[9px] border border-current/25 bg-current/[0.04] backdrop-blur-sm">
+                <button
+                  type="button"
+                  disabled={step === 0}
+                  onClick={handlePrev}
+                  title="Previous question (↑ or W)"
+                  aria-label="Previous question"
+                  className="p-2 hover:bg-current/15 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronUp className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={step >= questions.length - 1}
+                  onClick={handleNext}
+                  title="Next question (↓ or S)"
+                  aria-label="Next question"
+                  className="p-2 border-l border-current/25 hover:bg-current/15 disabled:opacity-30 transition-colors"
+                >
+                  <ChevronDown className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           )}
         </footer>
