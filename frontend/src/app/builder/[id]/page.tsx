@@ -543,6 +543,8 @@ function BuilderContent() {
             questions={form.questions}
             selection={selection}
             welcomeEnabled={welcome.enabled}
+            layoutMode={form.theme.layoutMode || "universal"}
+            onChangeLayoutMode={(mode) => handleUpdateTheme({ layoutMode: mode })}
             onSelect={setSelection}
             onAddQuestion={handleAddQuestion}
             onOpenAddModal={() => setElementsModalOpen(true)}
@@ -599,6 +601,7 @@ function BuilderContent() {
               welcome={welcome}
               ending={ending}
               responseCount={form.responseCount}
+              onSelectQuestion={(id) => setSelection({ kind: "question", id })}
               onUpdateQuestion={handleUpdateQuestion}
               onUpdateChild={handleUpdateChild}
               onSelectChild={(childId) =>

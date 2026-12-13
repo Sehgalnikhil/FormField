@@ -139,6 +139,7 @@ class FormTheme(BaseModel):
     closedMessage: str = ""
     bgOverlay: str = "none"
     webhookUrl: str = ""
+    layoutMode: Literal["universal", "classic", "card"] = "universal"
 
 
 class FormCreate(BaseModel):

@@ -20,6 +20,7 @@ interface CentralCanvasProps {
   ending: EndingScreen;
   responseCount?: number;
   onUpdateQuestion: (id: string, patch: Partial<QuestionItem>) => void;
+  onSelectQuestion?: (id: string) => void;
   onUpdateChild?: (parentId: string, childId: string, patch: Partial<QuestionItem>) => void;
   onSelectChild?: (childId: string) => void;
   onUpdateWelcome: (patch: Partial<WelcomeScreen>) => void;
@@ -43,6 +44,7 @@ export function CentralCanvas({
   ending,
   responseCount = 0,
   onUpdateQuestion,
+  onSelectQuestion,
   onUpdateChild,
   onSelectChild,
   onUpdateWelcome,
@@ -73,6 +75,7 @@ export function CentralCanvas({
   const textColor = theme.textColor || "#29252B";
   const accentColor = theme.accentColor || "#3C323F";
   const btnTextColor = theme.buttonTextColor || "#FFFFFF";
+  const layoutMode = theme.layoutMode || "universal";
 
   return (
     <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
@@ -87,25 +90,96 @@ export function CentralCanvas({
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
-        className={`border border-[#E5E5E5] rounded-none transition-all duration-200 flex items-center justify-start overflow-y-auto ${
+        className={`border border-[#E5E5E5] rounded-none transition-all duration-200 flex overflow-y-auto ${
+          layoutMode === "classic"
+            ? "items-start justify-center"
+            : layoutMode === "card"
+            ? "items-center justify-center p-4 sm:p-8"
+            : "items-center justify-start"
+        } ${
           device === "mobile"
             ? "w-[360px] h-[558px]"
             : "w-full max-w-[992px] aspect-[16/9] max-h-[558px]"
         }`}
       >
+        {layoutMode === "classic" && selection.kind === "question" ? (
+          <div className="w-full max-w-[640px] px-6 py-7 space-y-4">
+            <div className="flex items-center justify-between border-b border-current/15 pb-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-2.5 py-0.5 text-[11px] font-medium opacity-80">
+                Classic mode · All questions on one page
+              </span>
+              <span className="text-[11px] opacity-65">
+                {questions.length} {questions.length === 1 ? "question" : "questions"}
+              </span>
+            </div>
+            {questions.map((qItem, idx) => {
+              const isSelected = qItem.id === activeQ?.id;
+              return (
+                <div
+                  key={qItem.id}
+                  onClick={() => onSelectQuestion?.(qItem.id)}
+                  className={`cursor-pointer rounded-[12px] border p-4 transition-all ${
+                    isSelected
+                      ? "border-current/45 bg-current/[0.06] shadow-sm"
+                      : "border-current/15 bg-current/[0.02] hover:border-current/30"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      style={{ backgroundColor: accentColor, color: btnTextColor }}
+                      className="mt-0.5 inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-[4px] px-1 text-[11px] font-semibold shrink-0"
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={qItem.title}
+                        onChange={(e) => onUpdateQuestion(qItem.id, { title: e.target.value })}
+                        placeholder="Type your question here..."
+                        className="w-full bg-transparent text-[15px] font-medium focus:outline-none placeholder:opacity-50"
+                      />
+                      {qItem.description && (
+                        <p className="mt-0.5 text-[12px] italic opacity-75">{qItem.description}</p>
+                      )}
+                      <div className="mt-2.5 border-b border-current/25 pb-1 text-[12.5px] opacity-55">
+                        {qItem.options?.length
+                          ? qItem.options.slice(0, 4).join(" · ")
+                          : qItem.placeholder || "Respondent answer field..."}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <AnimatePresence mode="wait">
           <motion.div
-            key={stageKey}
+            key={`${layoutMode}-${stageKey}`}
             initial={reducedMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className={`w-full py-10 ${
-              selection.kind === "welcome"
-                ? "px-8 text-center"
-                : "pl-8 pr-8 sm:pl-[175px] sm:pr-14 text-left"
-            }`}
+            className={
+              layoutMode === "card"
+                ? `w-full max-w-[600px] rounded-[18px] border border-current/15 bg-current/[0.05] px-7 py-8 shadow-xl backdrop-blur-sm ${
+                    selection.kind === "welcome" ? "text-center" : "text-left"
+                  }`
+                : `w-full py-10 ${
+                    selection.kind === "welcome"
+                      ? "px-8 text-center"
+                      : "pl-8 pr-8 sm:pl-[175px] sm:pr-14 text-left"
+                  }`
+            }
           >
+          {layoutMode === "card" && selection.kind === "question" && activeQ && (
+            <div className="mb-4 flex items-center justify-between text-[11px] opacity-70">
+              <span className="rounded-full border border-current/20 px-2.5 py-0.5 font-medium">
+                Card mode · {qIndex + 1} of {questions.length}
+              </span>
+            </div>
+          )}
           {/* Welcome Screen Editor */}
           {selection.kind === "welcome" && (
             <div className="mx-auto max-w-[540px] space-y-3 text-center">
@@ -626,6 +700,7 @@ export function CentralCanvas({
           )}
           </motion.div>
         </AnimatePresence>
+        )}
       </div>
     </div>
   );

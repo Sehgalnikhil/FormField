@@ -251,10 +251,24 @@ function SortableQuestionRow({
   );
 }
 
+export type LayoutMode = "universal" | "classic" | "card";
+
+const LAYOUT_MODE_OPTIONS: Array<{
+  id: LayoutMode;
+  label: string;
+  desc: string;
+}> = [
+  { id: "universal", label: "Universal mode", desc: "One question at a time" },
+  { id: "classic", label: "Classic mode", desc: "All questions on one page" },
+  { id: "card", label: "Card mode", desc: "Elevated card per question" },
+];
+
 interface LeftPagesPanelProps {
   questions: QuestionItem[];
   selection: EditorSelection;
   welcomeEnabled: boolean;
+  layoutMode?: LayoutMode;
+  onChangeLayoutMode?: (mode: LayoutMode) => void;
   onSelect: (sel: EditorSelection) => void;
   onAddQuestion: (type: QuestionType) => void;
   onOpenAddModal?: () => void;
@@ -271,6 +285,8 @@ export function LeftPagesPanel({
   questions,
   selection,
   welcomeEnabled,
+  layoutMode = "universal",
+  onChangeLayoutMode,
   onSelect,
   onAddQuestion,
   onOpenAddModal,
@@ -283,9 +299,10 @@ export function LeftPagesPanel({
   onOpenAiModal,
 }: LeftPagesPanelProps) {
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
-  const [modeLabel, setModeLabel] = useState("Universal mode");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const activeModeOption =
+    LAYOUT_MODE_OPTIONS.find((m) => m.id === layoutMode) || LAYOUT_MODE_OPTIONS[0];
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -312,26 +329,32 @@ export function LeftPagesPanel({
         >
           <span className="flex items-center gap-2">
             <Sliders className="h-3.5 w-3.5 text-[#666666]" />
-            <span>{modeLabel}</span>
+            <span>{activeModeOption.label}</span>
           </span>
           <ChevronDown className="h-3.5 w-3.5 text-[#666666]" />
         </button>
 
         {modeMenuOpen && (
           <div className="absolute left-0 top-[48px] z-30 w-full rounded-[10px] border border-[#E5E5E5] bg-white p-1 shadow-lg text-[12.5px]">
-            {["Universal mode", "Classic mode", "Card mode (Demo)"].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setModeLabel(m);
-                  setModeMenuOpen(false);
-                }}
-                className="w-full rounded-[6px] px-2.5 py-1.5 text-left hover:bg-[#F6F6F6]"
-              >
-                {m}
-              </button>
-            ))}
+            {LAYOUT_MODE_OPTIONS.map((m) => {
+              const selected = m.id === layoutMode;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    onChangeLayoutMode?.(m.id);
+                    setModeMenuOpen(false);
+                  }}
+                  className={`w-full rounded-[6px] px-2.5 py-1.5 text-left transition-colors ${
+                    selected ? "bg-[#F3F0F5] font-medium text-[#29252B]" : "hover:bg-[#F6F6F6]"
+                  }`}
+                >
+                  <div>{m.label}</div>
+                  <div className="text-[10.5px] font-normal text-[#66636A]">{m.desc}</div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

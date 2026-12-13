@@ -21,7 +21,7 @@ import {
   Sparkles,
   CreditCard,
 } from "lucide-react";
-import { api, FormRecord } from "@/lib/api";
+import { api, FormRecord, QuestionItem } from "@/lib/api";
 import { ContactSalesFlow } from "@/components/respondent/ContactSalesFlow";
 
 const QUESTION_EASE = [0.22, 1, 0.36, 1] as const;
@@ -250,62 +250,112 @@ function PublicFormContent() {
     ];
   }, [currentQ]);
 
+  const layoutMode = form?.theme.layoutMode || "universal";
+
+  const validateItemValue = useCallback(
+    (item: QuestionItem, rawVal: string): string | null => {
+      const trimmed = rawVal.trim();
+      if (item.required && !trimmed) {
+        return item.title
+          ? `Please fill in "${item.title}" to continue.`
+          : "Please fill this in to continue.";
+      }
+      if (!trimmed) return null;
+      if (item.maxLengthEnabled && item.maxLength && trimmed.length > item.maxLength) {
+        return `"${item.title || "Answer"}" must be ${item.maxLength} characters or fewer.`;
+      }
+      if (item.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+        return "Please enter a valid email address.";
+      }
+      if (item.variant === "phone") {
+        const digits = trimmed.replace(/\D/g, "");
+        if (digits.length < 7 || digits.length > 15) {
+          return "Please enter a valid phone number.";
+        }
+      }
+      if (
+        item.variant === "website" &&
+        !/^https?:\/\/[^\s]+\.[^\s]+/i.test(trimmed)
+      ) {
+        return "Please enter a valid URL starting with http:// or https://.";
+      }
+      if (item.type === "number" || item.type === "rating") {
+        const numVal = Number(trimmed);
+        if (!Number.isFinite(numVal)) {
+          return "Please enter a valid number.";
+        }
+        if (item.type === "rating") {
+          const min = item.scaleMin ?? (item.variant === "nps" ? 0 : 1);
+          const max = item.scaleMax ?? (item.variant === "nps" ? 10 : 5);
+          if (numVal < min || numVal > max) {
+            return `Please choose a value between ${min} and ${max}.`;
+          }
+        }
+      }
+      return null;
+    },
+    []
+  );
+
+  const handleClassicSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!form || submitting) return;
+      for (const q of questions) {
+        if (q.children && q.children.length > 0) {
+          for (const child of q.children) {
+            const msg = validateItemValue(child, answers[child.id] || "");
+            if (msg) {
+              setError(msg);
+              return;
+            }
+          }
+        } else {
+          const msg = validateItemValue(q, answers[q.id] || "");
+          if (msg) {
+            setError(msg);
+            return;
+          }
+        }
+      }
+      setError(null);
+      setSubmitting(true);
+      try {
+        const res = await api.submitResponse(
+          form.slug,
+          answers,
+          sessionIdRef.current
+        );
+        setSubmittedScore(res.score ?? null);
+        setSubmitted(true);
+        void api.recordFormEvent(form.slug, {
+          sessionId: sessionIdRef.current,
+          eventType: "complete",
+          durationMs: Math.max(0, Date.now() - startedAtRef.current),
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Submission failed");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [form, submitting, questions, answers, validateItemValue]
+  );
+
   const advanceWithAnswers = useCallback(
     async (nextAnswers: Record<string, string>) => {
       if (!form || !currentQ || submitting) return;
 
-      const validateItem = (item: typeof currentQ, rawVal: string): string | null => {
-        const trimmed = rawVal.trim();
-        if (item.required && !trimmed) {
-          return item.title
-            ? `Please fill in "${item.title}" to continue.`
-            : "Please fill this in to continue.";
-        }
-        if (!trimmed) return null;
-        if (item.maxLengthEnabled && item.maxLength && trimmed.length > item.maxLength) {
-          return `"${item.title || "Answer"}" must be ${item.maxLength} characters or fewer.`;
-        }
-        if (item.type === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
-          return "Please enter a valid email address.";
-        }
-        if (item.variant === "phone") {
-          const digits = trimmed.replace(/\D/g, "");
-          if (digits.length < 7 || digits.length > 15) {
-            return "Please enter a valid phone number.";
-          }
-        }
-        if (
-          item.variant === "website" &&
-          !/^https?:\/\/[^\s]+\.[^\s]+/i.test(trimmed)
-        ) {
-          return "Please enter a valid URL starting with http:// or https://.";
-        }
-        if (item.type === "number" || item.type === "rating") {
-          const numVal = Number(trimmed);
-          if (!Number.isFinite(numVal)) {
-            return "Please enter a valid number.";
-          }
-          if (item.type === "rating") {
-            const min = item.scaleMin ?? (item.variant === "nps" ? 0 : 1);
-            const max = item.scaleMax ?? (item.variant === "nps" ? 10 : 5);
-            if (numVal < min || numVal > max) {
-              return `Please choose a value between ${min} and ${max}.`;
-            }
-          }
-        }
-        return null;
-      };
-
       if (currentQ.children && currentQ.children.length > 0) {
         for (const child of currentQ.children) {
-          const msg = validateItem(child, nextAnswers[child.id] || "");
+          const msg = validateItemValue(child, nextAnswers[child.id] || "");
           if (msg) {
             setError(msg);
             return;
           }
         }
       } else {
-        const msg = validateItem(currentQ, nextAnswers[currentQ.id] || "");
+        const msg = validateItemValue(currentQ, nextAnswers[currentQ.id] || "");
         if (msg) {
           setError(msg);
           return;
@@ -397,7 +447,7 @@ function PublicFormContent() {
         await finishSubmission();
       }
     },
-    [form, currentQ, submitting, questions, step]
+    [form, currentQ, submitting, questions, step, validateItemValue]
   );
 
   const handleNext = useCallback(() => {
@@ -450,7 +500,7 @@ function PublicFormContent() {
 
   // Global keyboard shortcuts (A-Z for choices, 1-5 for rating, Enter to continue)
   useEffect(() => {
-    if (!form || loading || submitted) return;
+    if (!form || loading || submitted || layoutMode === "classic") return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isTyping =
@@ -520,6 +570,7 @@ function PublicFormContent() {
     form,
     loading,
     submitted,
+    layoutMode,
     onWelcome,
     currentQ,
     choiceOptions,
@@ -746,6 +797,164 @@ function PublicFormContent() {
                 </Link>
               </div>
             </motion.div>
+          ) : layoutMode === "classic" ? (
+            <form onSubmit={handleClassicSubmit} className="space-y-6 py-4">
+              <div className="border-b border-current/15 pb-5">
+                <h1 className="font-display-serif text-[32px] sm:text-[38px] leading-[1.15]">
+                  {form.title}
+                </h1>
+                {form.description && (
+                  <p className="mt-2 text-[15px] opacity-75">{form.description}</p>
+                )}
+              </div>
+              {questions.map((qItem, idx) => (
+                <div
+                  key={qItem.id}
+                  className="rounded-[16px] border border-current/15 bg-current/[0.04] p-5 sm:p-6 space-y-3"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      style={{ backgroundColor: accent, color: btnText }}
+                      className="mt-0.5 inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[5px] px-1.5 text-[12px] font-semibold shrink-0"
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="flex-1">
+                      <h2 className="text-[17px] font-medium leading-snug">
+                        {recallText(qItem.title || "Untitled question")}
+                        {qItem.required && <span className="ml-1">*</span>}
+                      </h2>
+                      {qItem.description && (
+                        <p className="mt-1 text-[13.5px] opacity-75">
+                          {recallText(qItem.description)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="pt-1">
+                    {qItem.children && qItem.children.length > 0 ? (
+                      <div className="space-y-4">
+                        {qItem.children.map((child) => (
+                          <div key={child.id}>
+                            <label className="block text-[13px] font-medium opacity-80 mb-1">
+                              {child.title}
+                              {child.required && <span className="ml-1">*</span>}
+                            </label>
+                            <input
+                              type={child.type === "email" ? "email" : child.type === "number" ? "number" : "text"}
+                              value={answers[child.id] || ""}
+                              onChange={(e) => {
+                                setError(null);
+                                setAnswers((prev) => ({ ...prev, [child.id]: e.target.value }));
+                              }}
+                              placeholder={child.placeholder || "Type your answer here..."}
+                              className="w-full bg-transparent border-b border-current/30 pb-1.5 text-[15px] focus:outline-none focus:border-current placeholder:text-current/40"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : qItem.type === "multiple_choice" || qItem.type === "yes_no" ? (
+                      <div className="flex flex-wrap gap-2">
+                        {(qItem.options?.length ? qItem.options : qItem.type === "yes_no" ? ["Yes", "No"] : []).map((opt) => {
+                          const selected = qItem.multipleSelection
+                            ? (answers[qItem.id] || "").split(",").map((v) => v.trim()).includes(opt)
+                            : answers[qItem.id] === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                if (qItem.multipleSelection) {
+                                  const curr = (answers[qItem.id] || "").split(",").map((v) => v.trim()).filter(Boolean);
+                                  const next = curr.includes(opt) ? curr.filter((x) => x !== opt) : [...curr, opt];
+                                  setAnswers((prev) => ({ ...prev, [qItem.id]: next.join(", ") }));
+                                } else {
+                                  setAnswers((prev) => ({ ...prev, [qItem.id]: opt }));
+                                }
+                              }}
+                              style={selected ? { backgroundColor: accent, color: btnText, borderColor: accent } : undefined}
+                              className={`rounded-[8px] border px-3.5 py-2 text-[14px] font-medium transition-colors ${
+                                selected ? "shadow-sm" : "border-current/25 bg-current/[0.03] hover:border-current/55"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : qItem.type === "rating" ? (
+                      <div className="flex flex-wrap gap-2">
+                        {Array.from(
+                          { length: (qItem.scaleMax ?? (qItem.variant === "nps" ? 10 : 5)) - (qItem.scaleMin ?? (qItem.variant === "nps" ? 0 : 1)) + 1 },
+                          (_, i) => (qItem.scaleMin ?? (qItem.variant === "nps" ? 0 : 1)) + i
+                        ).map((num) => {
+                          const selected = answers[qItem.id] === String(num);
+                          return (
+                            <button
+                              key={num}
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setAnswers((prev) => ({ ...prev, [qItem.id]: String(num) }));
+                              }}
+                              style={selected ? { backgroundColor: accent, color: btnText, borderColor: accent } : undefined}
+                              className={`h-10 min-w-[40px] px-2.5 rounded-[8px] border text-[14px] font-semibold transition-colors ${
+                                selected ? "shadow-sm" : "border-current/25 bg-current/[0.03] hover:border-current/55"
+                              }`}
+                            >
+                              {num}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : qItem.type === "long_text" ? (
+                      <textarea
+                        rows={3}
+                        value={answers[qItem.id] || ""}
+                        onChange={(e) => {
+                          setError(null);
+                          setAnswers((prev) => ({ ...prev, [qItem.id]: e.target.value }));
+                        }}
+                        placeholder={qItem.placeholder || "Type your answer here..."}
+                        className="w-full rounded-[8px] border border-current/25 bg-transparent p-3 text-[15px] focus:outline-none focus:border-current placeholder:text-current/40"
+                      />
+                    ) : (
+                      <input
+                        type={qItem.type === "email" ? "email" : qItem.type === "number" ? "number" : qItem.type === "date" ? "date" : "text"}
+                        value={answers[qItem.id] || ""}
+                        onChange={(e) => {
+                          setError(null);
+                          setAnswers((prev) => ({ ...prev, [qItem.id]: e.target.value }));
+                        }}
+                        placeholder={qItem.placeholder || "Type your answer here..."}
+                        className="w-full bg-transparent border-b border-current/30 pb-2 text-[16px] focus:outline-none focus:border-current placeholder:text-current/40"
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+              {error && (
+                <div
+                  role="alert"
+                  className="inline-flex items-center gap-2 rounded-lg bg-rose-500/20 border border-rose-400/40 px-3 py-1.5 text-[13px] font-medium text-rose-200"
+                >
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex items-center gap-2 rounded-[10px] px-7 py-3 text-[15px] font-semibold shadow-lg disabled:opacity-60"
+                  style={{ backgroundColor: accent, color: btnText }}
+                >
+                  <span>{submitting ? "Submitting..." : "Submit"}</span>
+                  <Check className="h-4 w-4" />
+                </button>
+              </div>
+            </form>
           ) : (
             <AnimatePresence mode="wait" custom={direction}>
               <motion.div
@@ -757,8 +966,17 @@ function PublicFormContent() {
                 exit="exit"
                 transition={{ duration: 0.34, ease: QUESTION_EASE }}
                 style={{ transformStyle: "preserve-3d" }}
-                className="will-change-transform"
+                className={
+                  layoutMode === "card"
+                    ? "will-change-transform rounded-[22px] border border-current/15 bg-current/[0.04] p-7 sm:p-10 shadow-[0_24px_60px_rgba(0,0,0,0.16)] backdrop-blur-sm"
+                    : "will-change-transform"
+                }
               >
+                {layoutMode === "card" && (
+                  <div className="mb-4 inline-flex items-center rounded-full border border-current/20 px-3 py-0.5 text-[11.5px] font-medium opacity-75">
+                    Question {step + 1} of {questions.length}
+                  </div>
+                )}
                 {/* Question Number Indicator */}
                 <div className="flex items-center gap-1.5 text-[13.5px] font-medium opacity-80 mb-3">
                   <span>{step + 1}</span>
@@ -1514,7 +1732,7 @@ function PublicFormContent() {
       </main>
 
       {/* Bottom Step Controls + Powered by Formfield */}
-      {!submitted && !onWelcome && (
+      {!submitted && !onWelcome && layoutMode !== "classic" && (
         <footer className="relative z-20 flex items-center justify-between px-6 sm:px-10 py-5">
           <span className="text-[11.5px] opacity-60">
             Powered by <strong>Formfield</strong>
