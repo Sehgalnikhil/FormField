@@ -111,7 +111,7 @@ export function ShareModal({
           >
             {/* Soft Lavender-Pink Wavy Header Banner */}
             <div
-              className="relative overflow-hidden px-6 pt-6 pb-5"
+              className="share-modal-banner relative overflow-hidden px-6 pt-6 pb-5"
               style={{
                 background:
                   "linear-gradient(125deg, #FFFFFF 0%, #F7F2FF 42%, #EFE2FF 74%, #E9D5FF 100%)",
