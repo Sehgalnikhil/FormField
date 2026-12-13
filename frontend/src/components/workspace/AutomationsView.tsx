@@ -203,7 +203,7 @@ export function AutomationsView({
           <button
             type="button"
             onClick={() => openCreateModal()}
-            className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[8px] bg-[#3C323F] px-3 text-[13px] font-medium text-white hover:bg-[#29252B] transition-colors"
+            className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[9px] bg-[#6D28D9] px-3 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Create automation</span>
@@ -235,14 +235,14 @@ export function AutomationsView({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`flex w-full items-center justify-between rounded-[7px] px-2.5 py-2 text-[12.5px] transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-[8px] px-2.5 py-2 text-[13px] transition-colors ${
                     active
-                      ? "bg-[#EFEFEF] font-medium text-[#29252B]"
-                      : "text-[#555555] hover:bg-[#F6F6F6]"
+                      ? "bg-[#F3EEFF] font-semibold text-[#29252B]"
+                      : "font-medium text-[#555555] hover:bg-[#F6F6F6]"
                   }`}
                 >
                   <span className="truncate">{cat.label}</span>
-                  <span className="text-[12px] text-[#777777]">{cat.count}</span>
+                  <span className="text-[12px] font-semibold text-[#666666]">{cat.count}</span>
                 </button>
               );
             })}
@@ -285,18 +285,18 @@ export function AutomationsView({
           <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
             <div className="flex flex-col md:flex-row items-center gap-10 md:gap-12 max-w-[680px]">
               {/* Left Copy + CTA */}
-              <div className="max-w-[285px] text-left">
-                <h1 className="text-[22px] font-normal text-[#29252B] tracking-[-0.01em] leading-[28px]">
+              <div className="max-w-[300px] text-left">
+                <h1 className="text-[25px] font-bold text-[#29252B] tracking-[-0.025em] leading-[1.22]">
                   Keep the conversation going
                 </h1>
-                <p className="mt-2.5 text-[13px] leading-[19px] text-[#555555]">
+                <p className="mt-2.5 text-[14px] leading-[1.55] text-[#555555]">
                   Follow up with emails, text messages, and more actions when
                   someone completes a form.
                 </p>
                 <button
                   type="button"
                   onClick={() => openCreateModal()}
-                  className="mt-5 inline-flex h-[34px] items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3.5 text-[12.5px] font-medium text-white hover:bg-[#29252B] transition-colors"
+                  className="mt-5 inline-flex h-[38px] items-center gap-1.5 rounded-[9px] bg-[#6D28D9] px-4 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Create automation</span>

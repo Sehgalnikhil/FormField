@@ -262,13 +262,13 @@ export function ResearchFlowView() {
         {/* Hero Section (Image 4) */}
         <section className="grid items-center gap-10 md:grid-cols-2">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#666666]">
+            <p className="text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[#6D28D9]">
               Interactive Demo
             </p>
-            <h1 className="mt-2.5 text-[28px] font-normal leading-[34px] tracking-[-0.015em] text-[#29252B]">
+            <h1 className="mt-2.5 text-[30px] sm:text-[32px] font-bold leading-[1.18] tracking-[-0.03em] text-[#29252B]">
               Try AI-powered research and see the insights for yourself
             </h1>
-            <p className="mt-3 text-[13.5px] leading-[20px] text-[#555555]">
+            <p className="mt-3 text-[14.5px] leading-[1.6] text-[#555555]">
               Run studies, talk to real respondents, and generate decision-ready
               insights in hours, not weeks.
             </p>
@@ -276,14 +276,14 @@ export function ResearchFlowView() {
               <button
                 type="button"
                 onClick={() => setActiveStudyId("ebikes")}
-                className="rounded-[7px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+                className="rounded-[9px] bg-[#6D28D9] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
               >
                 Try for free
               </button>
               <button
                 type="button"
                 onClick={() => setActiveStudyId("ebikes")}
-                className="rounded-[7px] border border-[#E5E5E5] bg-white px-4 py-2 text-[12.5px] font-medium text-[#29252B] hover:bg-[#FAFAFA]"
+                className="rounded-[9px] border border-[#E5E5E5] bg-white px-4 py-2 text-[13px] font-semibold text-[#29252B] hover:bg-[#FAFAFA] transition-colors"
               >
                 View demo
               </button>
@@ -535,13 +535,13 @@ export function ResearchFlowView() {
           </div>
 
           <div className="mt-10 text-center">
-            <p className="text-[15px] font-normal text-[#29252B]">
+            <p className="text-[17px] font-semibold tracking-[-0.015em] text-[#29252B]">
               Ready to run your own study?
             </p>
             <button
               type="button"
               onClick={() => setDemoModalOpen(true)}
-              className="mt-3 rounded-[7px] bg-[#3C323F] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+              className="mt-3 rounded-[9px] bg-[#6D28D9] px-5 py-2.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
             >
               Request a demo
             </button>

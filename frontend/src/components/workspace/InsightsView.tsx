@@ -166,15 +166,15 @@ export function InsightsView({ forms }: InsightsViewProps) {
       <main className="flex-1 overflow-y-auto px-[20px] sm:px-[30px] py-4">
         <div className="mx-auto max-w-[1100px]">
           {/* Header */}
-          <div className="flex h-[56px] items-center justify-between border-b border-[#E5E5E5] pb-3">
-            <h1 className="text-[22px] font-normal text-[#29252B] tracking-[-0.01em]">
+          <div className="flex h-[58px] items-center justify-between border-b border-[#E5E5E5] pb-3.5">
+            <h1 className="text-[24px] font-semibold text-[#29252B] tracking-[-0.025em]">
               Insights
             </h1>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="flex items-center gap-1.5 rounded-[7px] border border-[#E5E5E5] bg-white px-3 py-1.5 text-[12.5px] text-[#29252B] hover:bg-[#FAFAFA]"
+                className="flex items-center gap-1.5 rounded-[9px] border border-[#E5E5E5] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold text-[#29252B] hover:bg-[#FAFAFA] transition-colors"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Export CSV</span>
@@ -182,7 +182,7 @@ export function InsightsView({ forms }: InsightsViewProps) {
               <button
                 type="button"
                 onClick={() => setAddChartOpen(true)}
-                className="flex items-center gap-1.5 rounded-[7px] bg-[#3C323F] px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#29252B]"
+                className="flex items-center gap-1.5 rounded-[9px] bg-[#6D28D9] px-3.5 py-1.5 text-[12.5px] font-semibold text-white shadow-[0_2px_8px_rgba(109,40,217,0.24)] hover:bg-[#5B21B6] transition-all active:scale-[0.98]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add chart</span>
@@ -191,36 +191,36 @@ export function InsightsView({ forms }: InsightsViewProps) {
           </div>
 
           {/* Summary Metrics */}
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-[10px] border border-[#E5E5E5] bg-white px-4 py-3.5">
-              <p className="text-[12px] text-[#666666]">Total responses</p>
-              <p className="mt-1 text-[22px] font-medium text-[#29252B]">
+          <div className="mt-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+            <div className="rounded-[14px] border border-[#EAEAEF] bg-white px-4 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+              <p className="text-[12.5px] font-medium text-[#666666]">Total responses</p>
+              <p className="mt-1.5 text-[26px] font-bold tracking-[-0.025em] tabular-nums text-[#29252B]">
                 {totalResponses}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#137A7F]">
+              <p className="mt-1 text-[11.5px] font-semibold text-[#137A7F]">
                 Live from SQLite
               </p>
             </div>
-            <div className="rounded-[10px] border border-[#E5E5E5] bg-white px-4 py-3.5">
-              <p className="text-[12px] text-[#666666]">Published forms</p>
-              <p className="mt-1 text-[22px] font-medium text-[#29252B]">
+            <div className="rounded-[14px] border border-[#EAEAEF] bg-white px-4 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+              <p className="text-[12.5px] font-medium text-[#666666]">Published forms</p>
+              <p className="mt-1.5 text-[26px] font-bold tracking-[-0.025em] tabular-nums text-[#29252B]">
                 {publishedCount} / {forms.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#666666]">Active in workspace</p>
+              <p className="mt-1 text-[11.5px] text-[#666666]">Active in workspace</p>
             </div>
-            <div className="rounded-[10px] border border-[#E5E5E5] bg-white px-4 py-3.5">
-              <p className="text-[12px] text-[#666666]">Avg. questions / form</p>
-              <p className="mt-1 text-[22px] font-medium text-[#29252B]">
+            <div className="rounded-[14px] border border-[#EAEAEF] bg-white px-4 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+              <p className="text-[12.5px] font-medium text-[#666666]">Avg. questions / form</p>
+              <p className="mt-1.5 text-[26px] font-bold tracking-[-0.025em] tabular-nums text-[#29252B]">
                 {avgQuestions}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#666666]">Across all forms</p>
+              <p className="mt-1 text-[11.5px] text-[#666666]">Across all forms</p>
             </div>
-            <div className="rounded-[10px] border border-[#E5E5E5] bg-white px-4 py-3.5">
-              <p className="text-[12px] text-[#666666]">Completion rate (est.)</p>
-              <p className="mt-1 text-[22px] font-medium text-[#29252B]">
+            <div className="rounded-[14px] border border-[#EAEAEF] bg-white px-4 py-4 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+              <p className="text-[12.5px] font-medium text-[#666666]">Completion rate (est.)</p>
+              <p className="mt-1.5 text-[26px] font-bold tracking-[-0.025em] tabular-nums text-[#29252B]">
                 {totalResponses > 0 ? "84%" : "0%"}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#666666]">Demo benchmark</p>
+              <p className="mt-1 text-[11.5px] text-[#666666]">Demo benchmark</p>
             </div>
           </div>
 
@@ -258,7 +258,7 @@ export function InsightsView({ forms }: InsightsViewProps) {
                       </span>
                       <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#F1F1F1]">
                         <div
-                          className="h-full rounded-full bg-[#3C323F]"
+                          className="h-full rounded-full bg-[#6D28D9]"
                           style={{
                             width: `${Math.max(
                               6,

@@ -405,15 +405,15 @@ export function PagesView({
       <main className="flex-1 flex flex-col overflow-y-auto bg-white px-[20px] sm:px-[30px] py-4">
         <div className="mx-auto w-full max-w-[1100px] flex-1 flex flex-col">
           {/* Workspace Header */}
-          <div className="flex h-[52px] items-center justify-between border-b border-[#E5E5E5] pb-3 shrink-0">
+          <div className="flex h-[56px] items-center justify-between border-b border-[#E5E5E5] pb-3.5 shrink-0">
             <div className="flex items-center gap-3">
-              <h1 className="text-[20px] font-normal text-[#29252B] tracking-[-0.01em]">
+              <h1 className="text-[24px] font-semibold text-[#29252B] tracking-[-0.025em]">
                 {workspaceName} Pages
               </h1>
               <button
                 type="button"
                 onClick={() => setInviteOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[12.5px] text-[#555555] hover:bg-[#F3F3F3] hover:text-[#29252B]"
+                className="inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12.5px] font-medium text-[#555555] hover:bg-[#F3F3F3] hover:text-[#29252B]"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 <span>Invite</span>

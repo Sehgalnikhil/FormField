@@ -13,8 +13,8 @@ export function ContactsHeader({
   onMobileAddContact,
 }: ContactsHeaderProps) {
   return (
-    <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3">
-      <h1 className="text-[21px] sm:text-[22px] font-normal tracking-[-0.015em] text-[#29252B]">
+    <div className="flex items-center justify-between border-b border-[#E5E5E5] pb-3.5 mb-1">
+      <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#29252B]">
         {title}
       </h1>
 
@@ -29,7 +29,7 @@ export function ContactsHeader({
         </button>
 
         <span
-          className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#E5E5E5] bg-white px-2.5 py-1 text-[12px] font-medium text-[#666666]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white px-3 py-1 text-[12px] font-semibold text-[#666666]"
           title="Visibility"
         >
           <Users className="h-3.5 w-3.5" />

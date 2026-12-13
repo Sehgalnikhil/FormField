@@ -329,9 +329,9 @@ export function ContactsView() {
             onAddIndividually={openAddModal}
           />
         ) : (
-          <div className="flex-1 rounded-[12px] bg-white p-4 overflow-y-auto">
+          <div className="flex-1 rounded-[14px] border border-[#EAEAEF] bg-white p-4 overflow-y-auto shadow-[0_2px_10px_rgba(25,25,25,0.02)]">
             <div className="space-y-2">
-              <div className="grid grid-cols-12 px-3 py-1 text-[11px] font-medium text-[#666666]">
+              <div className="grid grid-cols-12 px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-wider text-[#666666]">
                 <div className="col-span-3">Name</div>
                 <div className="col-span-4">Email</div>
                 <div className="col-span-2">List</div>
@@ -341,18 +341,20 @@ export function ContactsView() {
               {filteredContacts.map((c) => (
                 <div
                   key={c.id}
-                  className="grid grid-cols-12 items-center rounded-[8px] border border-[#E5E5E5] px-3 py-2 text-[12.5px] text-[#29252B]"
+                  className="grid grid-cols-12 items-center rounded-[10px] border border-[#EAEAEF] px-3.5 py-2.5 text-[13.5px] text-[#29252B] transition-all hover:border-[#D5D1DD] hover:shadow-[0_2px_8px_rgba(25,25,25,0.04)]"
                 >
-                  <div className="col-span-3 font-medium truncate pr-2">
+                  <div className="col-span-3 font-semibold truncate pr-2">
                     {c.name}
                   </div>
-                  <div className="col-span-4 text-[#666666] truncate pr-2">
+                  <div className="col-span-4 text-[13px] text-[#666666] truncate pr-2">
                     {c.email}
                   </div>
-                  <div className="col-span-2 text-[11.5px] text-[#666666] truncate pr-2">
-                    {c.listName}
+                  <div className="col-span-2 pr-2 truncate">
+                    <span className="inline-flex rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
+                      {c.listName}
+                    </span>
                   </div>
-                  <div className="col-span-2 capitalize text-[11.5px] text-[#666666]">
+                  <div className="col-span-2 capitalize text-[12px] font-medium text-[#666666]">
                     {c.source}
                   </div>
                   <div className="col-span-1 flex justify-end gap-1">

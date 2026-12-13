@@ -32,13 +32,13 @@ export function ContactsSidebar({
       className="hidden sm:flex flex-col justify-between w-[205px] lg:w-[220px] xl:w-[15%] min-w-[195px] max-w-[245px] shrink-0 border-r border-[#E5E5E5] bg-white p-3"
     >
       <div className="space-y-3">
-        {/* Outlined Add contact button */}
+        {/* Add contact button */}
         <button
           type="button"
           onClick={onAddContact}
-          className="flex h-[34px] w-full items-center justify-center gap-1.5 rounded-[7px] border border-[#E5E5E5] bg-white px-3 text-[12.5px] font-medium text-[#29252B] transition-colors hover:bg-[#FAFAFA] active:scale-[0.99]"
+          className="flex h-[36px] w-full items-center justify-center gap-1.5 rounded-[9px] border border-[#DDD6FE] bg-[#F3EEFF] px-3 text-[13px] font-semibold text-[#6D28D9] transition-all hover:bg-[#EAE1FF] active:scale-[0.99]"
         >
-          <UserPlus className="h-3.5 w-3.5 text-[#666666]" />
+          <UserPlus className="h-3.5 w-3.5" />
           <span>Add contact</span>
         </button>
 
@@ -46,7 +46,7 @@ export function ContactsSidebar({
 
         {/* Contact lists heading + square plus button */}
         <div>
-          <div className="flex items-center justify-between px-1 py-1 text-[11.5px] font-medium text-[#666666]">
+          <div className="flex items-center justify-between px-1 py-1 text-[11.5px] font-semibold uppercase tracking-wider text-[#666666]">
             <span className="flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5" />
               <span>Contact lists</span>
@@ -69,14 +69,14 @@ export function ContactsSidebar({
                   key={name}
                   type="button"
                   onClick={() => onSelectList(name)}
-                  className={`flex w-full items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[12.5px] transition-colors ${
+                  className={`flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[13px] transition-colors ${
                     selected
-                      ? "bg-[#EBEBEB] font-medium text-[#29252B]"
-                      : "text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B]"
+                      ? "bg-[#F3EEFF] font-semibold text-[#29252B]"
+                      : "font-medium text-[#666666] hover:bg-[#F6F6F6] hover:text-[#29252B]"
                   }`}
                 >
                   <span className="truncate">{name}</span>
-                  <span className="text-[11px] text-[#666666] ml-2">
+                  <span className="text-[11.5px] font-semibold text-[#666666] ml-2">
                     {name === "All contacts" ? contactCount : listCounts[name] ?? 0}
                   </span>
                 </button>
