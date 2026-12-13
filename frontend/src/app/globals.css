@@ -11,8 +11,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-sans), "Plus Jakarta Sans", Arial, sans-serif;
-  --font-serif: var(--font-serif), "Newsreader", Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
 }
 
 html {
