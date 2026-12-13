@@ -12,6 +12,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { api, FormRecord, FormTheme, FormVersionRecord, QuestionItem } from "@/lib/api";
+import { FORM_LANGUAGES, normalizeFormLanguage } from "@/lib/formI18n";
 
 function hexToRgb(hex: string): [number, number, number] | null {
   const clean = hex.replace("#", "").trim();
@@ -363,7 +364,7 @@ export function FormSettingsModal({
     form.theme.maxResponses ? String(form.theme.maxResponses) : ""
   );
   const [closedMessage, setClosedMessage] = useState(form.theme.closedMessage || "");
-  const [language, setLanguage] = useState(form.theme.language || "English");
+  const [language, setLanguage] = useState(normalizeFormLanguage(form.theme.language));
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   if (!open) return null;
@@ -564,13 +565,11 @@ export function FormSettingsModal({
                   onChange={(e) => setLanguage(e.target.value)}
                   className="h-[36px] w-full rounded-[8px] border border-[#D4D4D8] bg-white px-3 text-[13px]"
                 >
-                  {["English", "Spanish", "French", "German", "Portuguese", "Japanese"].map(
-                    (lang) => (
-                      <option key={lang} value={lang}>
-                        {lang}
-                      </option>
-                    )
-                  )}
+                  {FORM_LANGUAGES.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.nativeLabel} ({lang.label})
+                    </option>
+                  ))}
                 </select>
               </div>
             )}

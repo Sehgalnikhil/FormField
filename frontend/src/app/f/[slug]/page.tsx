@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { api, FormRecord, QuestionItem } from "@/lib/api";
 import { ContactSalesFlow } from "@/components/respondent/ContactSalesFlow";
+import { getFormStrings } from "@/lib/formI18n";
 
 const QUESTION_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -615,6 +616,7 @@ function PublicFormContent() {
   const ending = form.theme?.endingScreen;
   const accent = form.theme.accentColor || "#D9F959";
   const btnText = form.theme.buttonTextColor || "#2A222B";
+  const t = getFormStrings(form.theme.language);
 
   return (
     <div
@@ -726,7 +728,7 @@ function PublicFormContent() {
                     color: btnText,
                   }}
                 >
-                  <span>{welcome.buttonText || "Start"}</span>
+                  <span>{welcome.buttonText || t.start}</span>
                   <ArrowRight className="h-4 w-4" />
                 </motion.button>
                 <span className="hidden sm:inline-flex items-center gap-1 text-[12px] opacity-65">
@@ -952,7 +954,7 @@ function PublicFormContent() {
                   className="inline-flex items-center gap-2 rounded-[10px] px-7 py-3 text-[15px] font-semibold shadow-lg disabled:opacity-60"
                   style={{ backgroundColor: accent, color: btnText }}
                 >
-                  <span>{submitting ? "Submitting..." : "Submit"}</span>
+                  <span>{submitting ? t.submitting : t.submit}</span>
                   <Check className="h-4 w-4" />
                 </button>
               </div>
@@ -1032,7 +1034,7 @@ function PublicFormContent() {
                                 }}
                                 className="w-full rounded-[8px] border border-current/30 bg-current/[0.06] px-3 py-2.5 text-[16px] focus:border-current focus:outline-none"
                               >
-                                <option value="">Select an option...</option>
+                                <option value="">{t.selectOption}</option>
                                 {(child.options || []).map((opt) => (
                                   <option
                                     key={opt}
@@ -1271,7 +1273,7 @@ function PublicFormContent() {
                       }}
                       className="w-full max-w-md rounded-[10px] border border-current/30 bg-current/[0.06] px-4 py-3 text-[16px] focus:border-current focus:outline-none"
                     >
-                      <option value="">Select an option...</option>
+                      <option value="">{t.selectOption}</option>
                       {choiceOptions.map((opt) => (
                         <option key={opt} value={opt} className="text-[#191919]">
                           {opt}
@@ -1713,9 +1715,9 @@ function PublicFormContent() {
                     <span>
                       {step === questions.length - 1
                         ? submitting
-                          ? "Submitting..."
-                          : "Submit"
-                        : "OK"}
+                          ? t.submitting
+                          : t.submit
+                        : t.ok}
                     </span>
                     {step === questions.length - 1 ? (
                       <Check className="h-4 w-4" />
@@ -1724,7 +1726,7 @@ function PublicFormContent() {
                     )}
                   </motion.button>
                   <span className="hidden sm:inline-flex items-center gap-1 text-[12px] opacity-65">
-                    press <strong>Enter</strong> <CornerDownLeft className="h-3 w-3" />
+                    {t.pressEnter} <CornerDownLeft className="h-3 w-3" />
                   </span>
                 </div>
               </motion.div>

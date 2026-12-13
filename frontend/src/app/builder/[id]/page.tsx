@@ -48,6 +48,7 @@ import { BuilderCopilotSidebar } from "@/components/builder/BuilderCopilotSideba
 import { FormMode } from "@/components/builder/LeftPagesPanel";
 import { ShareModal } from "@/components/builder/ShareModal";
 import { ShareConnectView } from "@/components/builder/ShareConnectView";
+import { FORM_LANGUAGES, getFormStrings, normalizeFormLanguage } from "@/lib/formI18n";
 
 const DEFAULT_WELCOME: WelcomeScreen = {
   enabled: false,
@@ -96,7 +97,6 @@ function BuilderContent() {
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const [formLang, setFormLang] = useState("English");
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [comments, setComments] = useState<string[]>([
     "Check question clarity before publishing.",
@@ -427,6 +427,9 @@ function BuilderContent() {
     typeof window !== "undefined"
       ? `${window.location.origin}/f/${form.slug}`
       : `/f/${form.slug}`;
+
+  const formLang = normalizeFormLanguage(form.theme.language);
+  const t = getFormStrings(form.theme.language);
 
   const previewQ =
     previewStep >= 0 && previewStep < form.questions.length
@@ -1150,7 +1153,7 @@ function BuilderContent() {
                             });
                             setPreviewError(null);
                           }}
-                          placeholder={previewQ.placeholder?.trim() || "Type your answer..."}
+                          placeholder={previewQ.placeholder?.trim() || t.typeAnswer}
                           className="w-full border-b border-current/35 bg-transparent py-2 text-[18px] focus:outline-none"
                         />
                       )}
@@ -1166,7 +1169,7 @@ function BuilderContent() {
                             });
                             setPreviewError(null);
                           }}
-                          placeholder={previewQ.placeholder?.trim() || "Type your answer..."}
+                          placeholder={previewQ.placeholder?.trim() || t.typeAnswer}
                           className="w-full rounded-[8px] border border-current/30 bg-transparent p-2.5 text-[15px] focus:outline-none"
                         />
                       )}
@@ -1229,8 +1232,8 @@ function BuilderContent() {
                     >
                       <span>
                         {previewStep === form.questions.length - 1
-                          ? "Submit"
-                          : "OK"}
+                          ? t.submit
+                          : t.ok}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
@@ -1282,22 +1285,27 @@ function BuilderContent() {
               </button>
             </div>
             <div className="space-y-1">
-              {["English", "Español", "Français", "Deutsch"].map((l) => (
+              {FORM_LANGUAGES.map((l) => (
                 <button
-                  key={l}
+                  key={l.value}
                   type="button"
                   onClick={() => {
-                    setFormLang(l);
+                    handleUpdateTheme({ language: l.value });
                     setLangOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-[13px] ${
-                    formLang === l
-                      ? "bg-[#EBEBEB] font-medium"
+                  className={`flex w-full items-center justify-between rounded-[7px] px-3 py-2 text-[13px] transition-colors ${
+                    formLang === l.value
+                      ? "bg-[#F3EEFF] font-semibold text-[#6D28D9]"
                       : "hover:bg-[#F6F6F6]"
                   }`}
                 >
-                  <span>{l}</span>
-                  {formLang === l && <Check className="h-3.5 w-3.5" />}
+                  <span>
+                    {l.nativeLabel}{" "}
+                    {l.nativeLabel !== l.label && (
+                      <span className="text-[11.5px] opacity-65">({l.label})</span>
+                    )}
+                  </span>
+                  {formLang === l.value && <Check className="h-3.5 w-3.5 text-[#6D28D9]" />}
                 </button>
               ))}
             </div>

@@ -10,6 +10,7 @@ import {
   WelcomeScreen,
 } from "@/lib/api";
 import { EditorSelection } from "./LeftPagesPanel";
+import { getFormStrings } from "@/lib/formI18n";
 
 interface CentralCanvasProps {
   device: "desktop" | "mobile";
@@ -76,6 +77,7 @@ export function CentralCanvas({
   const accentColor = theme.accentColor || "#3C323F";
   const btnTextColor = theme.buttonTextColor || "#FFFFFF";
   const layoutMode = theme.layoutMode || "universal";
+  const t = getFormStrings(theme.language);
 
   return (
     <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
@@ -227,7 +229,7 @@ export function CentralCanvas({
                     color: btnTextColor,
                   }}
                 >
-                  {welcome.buttonText || "Start"}
+                  {welcome.buttonText || t.start}
                 </button>
                 {(welcome.showTimeToComplete !== false || welcome.showSubmissions) && (
                   <div className="flex items-center justify-center gap-3 text-[11.5px] opacity-65">
@@ -298,7 +300,7 @@ export function CentralCanvas({
                 <div className="flex items-center justify-between gap-4 pb-3">
                   <div className="space-y-1.5">
                     <span className="block text-[11.5px] font-semibold opacity-65">
-                      {qIndex + 1} of {questions.length}
+                      {qIndex + 1} {t.of} {questions.length}
                     </span>
                     <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#EDE9FE]">
                       <div
@@ -634,13 +636,13 @@ export function CentralCanvas({
                               ? "(201) 555-0123"
                               : activeQ.variant === "website"
                               ? "https://example.com"
-                              : "Type your answer here...")}
+                              : t.typeAnswer)}
                         </div>
                       )}
 
                     {activeQ.type === "long_text" && (
                       <div className="max-w-md rounded-[8px] border border-current/20 p-3 text-[15px] opacity-45 min-h-[72px]">
-                        {activeQ.placeholder?.trim() || "Type your long answer here..."}
+                        {activeQ.placeholder?.trim() || t.longAnswer}
                       </div>
                     )}
 
