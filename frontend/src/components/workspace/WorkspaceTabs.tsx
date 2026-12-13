@@ -42,7 +42,7 @@ export function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProps) {
   return (
     <nav
       aria-label="Workspace sections"
-      className="flex h-[52px] items-end gap-1.5 px-4 border-b border-[#E5E5E5] bg-white overflow-x-auto no-scrollbar shrink-0"
+      className="flex h-[54px] items-center gap-1.5 px-4 sm:px-5 border-b border-[#EAEAEF] bg-white overflow-x-auto no-scrollbar shrink-0"
     >
       {TABS.map(({ id, label, Icon }) => {
         const active = id === activeTab;
@@ -51,19 +51,27 @@ export function WorkspaceTabs({ activeTab, onChange }: WorkspaceTabsProps) {
             key={id}
             type="button"
             onClick={() => onChange(id)}
-            className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-[13.5px] whitespace-nowrap rounded-t-[8px] transition-colors ${
+            className={`relative flex items-center gap-2 px-3.5 py-2 text-[14px] tracking-[-0.01em] whitespace-nowrap rounded-[10px] transition-all ${
               active
-                ? "bg-[#F3F3F3] font-medium text-[#29252B]"
-                : "text-[#666666] hover:bg-[#F8F8F8] hover:text-[#29252B]"
+                ? "bg-[#F5F3FF] font-semibold text-[#191919]"
+                : "font-medium text-[#6B6670] hover:bg-[#F5F5F8] hover:text-[#191919]"
             }`}
           >
-            <Icon className="h-4 w-4 shrink-0" />
+            <Icon
+              className={`h-4 w-4 shrink-0 transition-colors ${
+                active ? "text-[#7C3AED]" : "text-[#8A8591]"
+              }`}
+            />
             <span>{label}</span>
             {active && (
               <motion.span
                 layoutId="workspace-tab-indicator"
-                transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#29252B]"
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { type: "spring", stiffness: 420, damping: 32 }
+                }
+                className="absolute -bottom-[7px] left-2 right-2 h-[2.5px] rounded-full bg-[#7C3AED]"
               />
             )}
           </button>

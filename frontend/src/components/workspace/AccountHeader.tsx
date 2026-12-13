@@ -96,9 +96,9 @@ export function AccountHeader({
             onClick={() => setOrgMenuOpen((o) => !o)}
             aria-expanded={orgMenuOpen}
             aria-haspopup="menu"
-            className="flex items-center gap-2 rounded-[8px] px-1.5 py-1 text-[13.5px] font-medium text-[#29252B] hover:bg-[#F6F6F6] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8F43EE]"
+            className="flex items-center gap-2 rounded-[10px] border border-[#EAEAEF] bg-[#FAFAFC] px-2.5 py-1 text-[14px] font-semibold tracking-[-0.015em] text-[#191919] hover:border-[#D5D1DD] hover:bg-white transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
           >
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#D45454] text-[11px] font-semibold text-white shrink-0">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-[7px] bg-gradient-to-br from-[#F43F5E] to-[#E11D48] text-[11.5px] font-bold text-white shadow-2xs shrink-0">
               {orgInitial}
             </span>
             <span className="truncate max-w-[140px] sm:max-w-[200px]">
@@ -201,27 +201,27 @@ export function AccountHeader({
       </div>
 
       {/* Right: Integrations, Brand kit, Dark teal plan button, Help, Profile avatar */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2">
         <Link
           href="/workspace/integrations"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[13px] font-normal text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13.5px] font-medium text-[#4A4650] hover:bg-[#F3F2F6] hover:text-[#191919] transition-all"
         >
-          <Puzzle className="h-3.5 w-3.5 text-[#666666]" />
+          <Puzzle className="h-4 w-4 text-[#6B6670]" />
           <span>Integrations</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setBrandKitOpen(true)}
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[13px] font-normal text-[#29252B] hover:bg-[#F6F6F6] transition-colors"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13.5px] font-medium text-[#4A4650] hover:bg-[#F3F2F6] hover:text-[#191919] transition-all"
         >
-          <Palette className="h-3.5 w-3.5 text-[#666666]" />
+          <Palette className="h-4 w-4 text-[#6B6670]" />
           <span>Brand kit</span>
         </button>
 
         <Link
           href="/workspace/settings?tab=billing"
-          className="hidden md:inline-flex items-center rounded-[7px] bg-[#0B6E5B] px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-[#095C4C] transition-colors"
+          className="hidden md:inline-flex items-center rounded-[9px] bg-gradient-to-r from-[#0F766E] to-[#0D9488] px-3.5 py-1.5 text-[13px] font-semibold text-white shadow-[0_2px_8px_rgba(13,148,136,0.24)] hover:shadow-[0_4px_12px_rgba(13,148,136,0.32)] transition-all active:scale-[0.98]"
         >
           View plans
         </Link>
@@ -249,7 +249,7 @@ export function AccountHeader({
             onClick={() => setProfileMenuOpen((o) => !o)}
             aria-label="Profile menu"
             aria-expanded={profileMenuOpen}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FDE2E4] text-[11px] font-semibold text-[#7A2E3A] hover:ring-2 hover:ring-[#E5E5E5] transition-all"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#FCE7F3] to-[#FBCFE8] text-[12px] font-bold text-[#9D174D] ring-1 ring-black/5 hover:ring-2 hover:ring-[#E2D4F4] transition-all"
           >
             {userInitial}
           </button>
