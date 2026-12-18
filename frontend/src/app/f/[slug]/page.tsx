@@ -817,7 +817,7 @@ function PublicFormContent() {
 
       {/* Minimal Header */}
       <header className="relative z-20 flex items-center justify-between px-6 sm:px-10 py-5">
-        <span className="font-serif text-[17px] font-medium tracking-tight opacity-90">
+        <span className="text-[16px] font-semibold tracking-[-0.015em] opacity-90">
           {form.title}
         </span>
         <Link
@@ -852,7 +852,7 @@ function PublicFormContent() {
                   />
                 </div>
               )}
-              <h1 className="font-display-serif text-[40px] sm:text-[52px] leading-[1.1] tracking-tight">
+              <h1 className="text-[36px] sm:text-[46px] font-semibold leading-[1.12] tracking-[-0.025em]">
                 {welcome.title}
               </h1>
               {welcome.description && (
@@ -914,7 +914,7 @@ function PublicFormContent() {
               >
                 <Check className="h-8 w-8" strokeWidth={2.5} />
               </motion.div>
-              <h1 className="font-display-serif text-[40px] sm:text-[50px] leading-[1.1]">
+              <h1 className="text-[36px] sm:text-[44px] font-semibold leading-[1.12] tracking-[-0.025em]">
                 {recallText(ending?.title || "Thanks for completing this form!")}
               </h1>
               <p className="mx-auto max-w-md text-[16px] leading-relaxed opacity-80">
@@ -951,7 +951,7 @@ function PublicFormContent() {
           ) : layoutMode === "classic" ? (
             <form onSubmit={handleClassicSubmit} className="space-y-6 py-4">
               <div className="border-b border-current/15 pb-5">
-                <h1 className="font-display-serif text-[32px] sm:text-[38px] leading-[1.15]">
+                <h1 className="text-[30px] sm:text-[36px] font-semibold leading-[1.15] tracking-[-0.02em]">
                   {form.title}
                 </h1>
                 {form.description && (
@@ -1139,7 +1139,7 @@ function PublicFormContent() {
                   )}
                 </div>
 
-                <h1 className="font-display-serif text-[30px] sm:text-[40px] leading-[1.15] tracking-tight">
+                <h1 className="text-[28px] sm:text-[36px] font-semibold leading-[1.18] tracking-[-0.025em]">
                   {recallText(currentQ.title || "Untitled question")}
                 </h1>
                 {currentQ.description && (
