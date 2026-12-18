@@ -23,7 +23,6 @@ import {
   FileText,
   X,
   CheckCircle2,
-  Download,
   Copy,
   Clock,
 } from "lucide-react";
@@ -1085,40 +1084,6 @@ function PublicFormContent() {
                   className="rounded-[10px] border border-current/25 bg-current/[0.06] px-4 py-2.5 text-[13.5px] font-medium hover:bg-current/15 transition-colors"
                 >
                   {showReceipt ? "Hide my responses" : "View my responses"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const flatQs = questions.flatMap((q) =>
-                      q.children && q.children.length > 0 ? q.children : [q]
-                    );
-                    const lines = [
-                      `${form.title} — Submission Receipt`,
-                      `Submitted: ${new Date().toLocaleString()}`,
-                      ...(submittedScore !== null ? [`Score: ${submittedScore}`] : []),
-                      "",
-                      ...flatQs.map(
-                        (q, i) =>
-                          `Q${i + 1}. ${q.title || "Untitled"}\nAnswer: ${
-                            answers[q.id] ? answers[q.id].split("|")[0] : "Not answered"
-                          }\n`
-                      ),
-                    ];
-                    const blob = new Blob([lines.join("\n")], {
-                      type: "text/plain;charset=utf-8",
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `${form.slug || form.id}-receipt.txt`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                    showToast("Downloaded submission receipt", "success");
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-current/25 bg-current/[0.06] px-4 py-2.5 text-[13.5px] font-medium hover:bg-current/15 transition-colors"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Download receipt
                 </button>
                 <Link
                   href={`/results/${form.id}`}
