@@ -273,15 +273,36 @@ def _extract_text_from_uploaded_file(filename: str, content: bytes) -> tuple[str
         except Exception:
             raw_text = content.decode("utf-8", errors="ignore")
     elif ext == ".pdf":
-        # Extract literal text strings from PDF content streams without external dependencies
-        latin = content.decode("latin-1", errors="ignore")
-        chunks = re.findall(r"\(([^()\\]{3,200})\)", latin)
-        cleaned = []
-        for c in chunks:
-            s = re.sub(r"[^\x20-\x7E]", " ", c).strip()
-            if len(s) >= 4 and any(ch.isalpha() for ch in s):
-                cleaned.append(s)
-        raw_text = "\n".join(cleaned)
+        raw_text = ""
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(content))
+            page_texts = []
+            for page in reader.pages:
+                txt = page.extract_text() or ""
+                if txt.strip():
+                    page_texts.append(txt)
+            raw_text = "\n".join(page_texts)
+        except Exception:
+            raw_text = ""
+
+        if not raw_text.strip():
+            import zlib
+
+            extracted_streams: list[str] = []
+            for stream_match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", content, re.DOTALL):
+                raw_stream = stream_match.group(1)
+                for candidate in (raw_stream,):
+                    try:
+                        decompressed = zlib.decompress(candidate).decode("latin-1", errors="ignore")
+                    except Exception:
+                        decompressed = candidate.decode("latin-1", errors="ignore")
+                    for lit in re.findall(r"\(([^()\\]{3,200})\)", decompressed):
+                        s = re.sub(r"[^\x20-\x7E]", " ", lit).strip()
+                        if len(s) >= 4 and any(ch.isalpha() for ch in s):
+                            extracted_streams.append(s)
+            raw_text = "\n".join(extracted_streams)
     elif ext == ".doc":
         raw_text = "\n".join(re.findall(r"[A-Za-z0-9][A-Za-z0-9 ,.;:?!'\"()\-/@]{4,}", content.decode("latin-1", errors="ignore")))
     else:
