@@ -23,6 +23,9 @@ import {
   FileText,
   X,
   CheckCircle2,
+  Download,
+  Copy,
+  Clock,
 } from "lucide-react";
 import { api, FormRecord, QuestionItem } from "@/lib/api";
 import { ContactSalesFlow } from "@/components/respondent/ContactSalesFlow";
@@ -172,6 +175,12 @@ function PublicFormContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedScore, setSubmittedScore] = useState<string | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [savedDraft, setSavedDraft] = useState<{
+    sessionId: string;
+    step: number;
+    answers: Record<string, string>;
+  } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragOverFile, setDragOverFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +223,31 @@ function PublicFormContent() {
         if (data.theme?.welcomeScreen?.enabled) {
           setOnWelcome(true);
         }
+        try {
+          const rawDraft = localStorage.getItem(`formfield_draft_${slug}`);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft) as {
+              sessionId?: string;
+              step?: number;
+              answers?: Record<string, string>;
+            };
+            const hasAns =
+              parsed.answers &&
+              Object.values(parsed.answers).some((v) => String(v || "").trim().length > 0);
+            if (hasAns && parsed.answers) {
+              setSavedDraft({
+                sessionId: parsed.sessionId || sessionIdRef.current,
+                step: Math.min(
+                  Math.max(0, parsed.step || 0),
+                  Math.max(0, (data.questions?.length || 1) - 1)
+                ),
+                answers: parsed.answers,
+              });
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
         setLoading(false);
         void api.recordFormEvent(slug, {
           sessionId: sessionIdRef.current,
@@ -246,6 +280,15 @@ function PublicFormContent() {
     const hasAnswer = Object.values(answers).some((v) => String(v || "").trim().length > 0);
     if (!hasAnswer) return;
 
+    try {
+      localStorage.setItem(
+        `formfield_draft_${slug}`,
+        JSON.stringify({ sessionId: sessionIdRef.current, step, answers })
+      );
+    } catch {
+      // ignore storage errors
+    }
+
     if (partialSaveTimer.current) window.clearTimeout(partialSaveTimer.current);
     partialSaveTimer.current = window.setTimeout(() => {
       if (!submittedRef.current) {
@@ -256,7 +299,7 @@ function PublicFormContent() {
     return () => {
       if (partialSaveTimer.current) window.clearTimeout(partialSaveTimer.current);
     };
-  }, [form, answers, submitted]);
+  }, [form, slug, step, answers, submitted]);
 
   useEffect(() => {
     if (!form) return;
@@ -454,6 +497,11 @@ function PublicFormContent() {
           );
           setSubmittedScore(res.score ?? null);
           setSubmitted(true);
+          try {
+            localStorage.removeItem(`formfield_draft_${slug}`);
+          } catch {
+            // ignore storage errors
+          }
           showToast("Response submitted!", "success");
           void api.recordFormEvent(form.slug, {
             sessionId: sessionIdRef.current,
@@ -525,7 +573,7 @@ function PublicFormContent() {
         await finishSubmission();
       }
     },
-    [form, currentQ, submitting, questions, step, validateItemValue, showToast]
+    [form, slug, currentQ, submitting, questions, step, validateItemValue, showToast]
   );
 
   const handleNext = useCallback(() => {
@@ -833,16 +881,101 @@ function PublicFormContent() {
 
       {/* Minimal Header */}
       <header className="relative z-20 flex items-center justify-between px-6 sm:px-10 py-5">
-        <span className="text-[16px] font-semibold tracking-[-0.015em] opacity-90">
-          {form.title}
-        </span>
-        <Link
-          href="/workspace"
-          className="rounded-full border border-current/20 px-3 py-1 text-[11.5px] opacity-75 hover:opacity-100 hover:bg-current/10 transition-all"
-        >
-          Workspace
-        </Link>
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="truncate text-[16px] font-semibold tracking-[-0.015em] opacity-90">
+            {form.title}
+          </span>
+          {!onWelcome && !submitted && questions.length > 0 && (
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-current/20 bg-current/[0.05] px-2.5 py-0.5 text-[11px] opacity-75">
+              <Clock className="h-3 w-3" />
+              ~{Math.max(1, Math.ceil((questions.length - step) * 0.35))} min left
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {!onWelcome && !submitted && currentQ && answers[currentQ.id] && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = { ...answers };
+                delete next[currentQ.id];
+                setAnswers(next);
+                showToast("Cleared current answer", "success");
+              }}
+              className="rounded-full border border-current/20 px-3 py-1 text-[11.5px] opacity-75 hover:opacity-100 hover:bg-current/10 transition-all"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                void navigator.clipboard?.writeText(window.location.href);
+                showToast("Form link copied!", "success");
+              }
+            }}
+            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-current/20 px-3 py-1 text-[11.5px] opacity-75 hover:opacity-100 hover:bg-current/10 transition-all"
+          >
+            <Copy className="h-3 w-3" />
+            Share
+          </button>
+          <Link
+            href="/workspace"
+            className="rounded-full border border-current/20 px-3 py-1 text-[11.5px] opacity-75 hover:opacity-100 hover:bg-current/10 transition-all"
+          >
+            Workspace
+          </Link>
+        </div>
       </header>
+
+      {/* Resume Saved Draft Banner */}
+      {savedDraft && !submitted && (
+        <div className="relative z-20 mx-auto w-full max-w-[680px] px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-current/25 bg-current/[0.08] px-4 py-2.5 text-[12.5px] backdrop-blur-sm">
+            <span>
+              Saved progress found (
+              {
+                Object.values(savedDraft.answers).filter(
+                  (v) => String(v || "").trim().length > 0
+                ).length
+              }{" "}
+              answered). Resume where you left off?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sessionIdRef.current = savedDraft.sessionId;
+                  setAnswers(savedDraft.answers);
+                  setStep(savedDraft.step);
+                  setOnWelcome(false);
+                  setSavedDraft(null);
+                  showToast("Resumed your saved progress", "success");
+                }}
+                style={{ backgroundColor: accent, color: btnText }}
+                className="rounded-lg px-3 py-1 text-[12px] font-semibold"
+              >
+                Resume
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedDraft(null);
+                  try {
+                    localStorage.removeItem(`formfield_draft_${slug}`);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="rounded-lg border border-current/25 px-2.5 py-1 text-[12px] opacity-80 hover:opacity-100"
+              >
+                Start fresh
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main 3D Perspective Question Stage */}
       <main
@@ -945,10 +1078,51 @@ function PublicFormContent() {
                   <span>{submittedScore}</span>
                 </div>
               )}
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+              <div className="pt-4 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowReceipt((v) => !v)}
+                  className="rounded-[10px] border border-current/25 bg-current/[0.06] px-4 py-2.5 text-[13.5px] font-medium hover:bg-current/15 transition-colors"
+                >
+                  {showReceipt ? "Hide my responses" : "View my responses"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const flatQs = questions.flatMap((q) =>
+                      q.children && q.children.length > 0 ? q.children : [q]
+                    );
+                    const lines = [
+                      `${form.title} — Submission Receipt`,
+                      `Submitted: ${new Date().toLocaleString()}`,
+                      ...(submittedScore !== null ? [`Score: ${submittedScore}`] : []),
+                      "",
+                      ...flatQs.map(
+                        (q, i) =>
+                          `Q${i + 1}. ${q.title || "Untitled"}\nAnswer: ${
+                            answers[q.id] ? answers[q.id].split("|")[0] : "Not answered"
+                          }\n`
+                      ),
+                    ];
+                    const blob = new Blob([lines.join("\n")], {
+                      type: "text/plain;charset=utf-8",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${form.slug || form.id}-receipt.txt`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast("Downloaded submission receipt", "success");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border border-current/25 bg-current/[0.06] px-4 py-2.5 text-[13.5px] font-medium hover:bg-current/15 transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download receipt
+                </button>
                 <Link
                   href={`/results/${form.id}`}
-                  className="rounded-[10px] px-5 py-2.5 text-[14px] font-semibold shadow-md transition-transform hover:-translate-y-0.5"
+                  className="rounded-[10px] px-5 py-2.5 text-[13.5px] font-semibold shadow-md transition-transform hover:-translate-y-0.5"
                   style={{
                     backgroundColor: accent,
                     color: btnText,
@@ -958,11 +1132,28 @@ function PublicFormContent() {
                 </Link>
                 <Link
                   href="/"
-                  className="rounded-[10px] border border-current/25 px-5 py-2.5 text-[14px] opacity-85 hover:opacity-100 hover:bg-current/10 transition-colors"
+                  className="rounded-[10px] border border-current/25 px-4 py-2.5 text-[13.5px] opacity-85 hover:opacity-100 hover:bg-current/10 transition-colors"
                 >
                   Back to landing page
                 </Link>
               </div>
+
+              {showReceipt && (
+                <div className="mt-4 max-h-72 overflow-y-auto rounded-2xl border border-current/20 bg-current/[0.05] p-4 text-left space-y-2.5">
+                  {questions
+                    .flatMap((q) => (q.children && q.children.length > 0 ? q.children : [q]))
+                    .map((q, idx) => (
+                      <div key={q.id} className="border-b border-current/10 pb-2 last:border-b-0 last:pb-0">
+                        <p className="text-[11.5px] opacity-65">
+                          Q{idx + 1}. {q.title || "Untitled question"}
+                        </p>
+                        <p className="mt-0.5 text-[13.5px] font-medium">
+                          {answers[q.id] ? answers[q.id].split("|")[0] : "Not answered"}
+                        </p>
+                      </div>
+                    ))}
+                </div>
+              )}
             </motion.div>
           ) : layoutMode === "classic" ? (
             <form onSubmit={handleClassicSubmit} className="space-y-6 py-4">
@@ -1800,6 +1991,11 @@ function PublicFormContent() {
                           <textarea
                             rows={3}
                             value={answers[currentQ.id] || ""}
+                            maxLength={
+                              currentQ.maxLengthEnabled && currentQ.maxLength
+                                ? currentQ.maxLength
+                                : undefined
+                            }
                             onChange={(e) => {
                               setAnswers({ ...answers, [currentQ.id]: e.target.value });
                               if (error) setError(null);
@@ -1815,9 +2011,16 @@ function PublicFormContent() {
                             autoFocus
                             className="w-full rounded-[12px] border border-current/25 bg-current/[0.04] p-4 text-[18px] leading-relaxed placeholder:opacity-35 focus:border-current focus:outline-none transition-colors"
                           />
-                          <p className="mt-1.5 text-[11.5px] opacity-55">
-                            Shift + Enter to make a line break
-                          </p>
+                          <div className="mt-1.5 flex items-center justify-between text-[11.5px] opacity-55">
+                            <span>Shift + Enter to make a line break</span>
+                            <span className="tabular-nums">
+                              {(answers[currentQ.id] || "").length}
+                              {currentQ.maxLengthEnabled && currentQ.maxLength
+                                ? ` / ${currentQ.maxLength}`
+                                : ""}{" "}
+                              chars
+                            </span>
+                          </div>
                         </div>
                       )}
 
