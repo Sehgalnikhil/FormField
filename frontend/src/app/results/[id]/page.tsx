@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
@@ -20,6 +20,7 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { api, FormAnalytics, FormRecord, FormResponseRecord } from "@/lib/api";
 import { ThemeModeToggle } from "@/components/ThemeModeToggle";
@@ -47,6 +48,8 @@ function ResultsContent() {
   const [dateRange, setDateRange] = useState<"all" | "7d" | "30d">("all");
   const [includePartialInSummary, setIncludePartialInSummary] = useState(true);
   const [refNowMs, setRefNowMs] = useState(0);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
+  const [syncing, setSyncing] = useState(false);
 
   const filteredResponses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -74,38 +77,48 @@ function ResultsContent() {
     });
   }, [responses, searchQuery, statusFilter, dateRange, refNowMs]);
 
+  const fetchLatest = useCallback(() => {
+    setSyncing(true);
+    api
+      .getFormResponses(formId)
+      .then((data) => {
+        setForm(data.form);
+        setResponses(data.responses);
+        setAnalytics(data.analytics ?? null);
+        const now = Date.now();
+        setRefNowMs(now);
+        setLastSyncedAt(new Date(now).toLocaleTimeString());
+        setLoading(false);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to load results");
+        setLoading(false);
+      })
+      .finally(() => {
+        setSyncing(false);
+      });
+  }, [formId]);
+
   useEffect(() => {
     let active = true;
-    const fetchLatest = () => {
+    const poll = () => {
+      if (!active) return;
       if (typeof document !== "undefined" && document.visibilityState !== "visible") {
         return;
       }
-      api
-        .getFormResponses(formId)
-        .then((data) => {
-          if (!active) return;
-          setForm(data.form);
-          setResponses(data.responses);
-          setAnalytics(data.analytics ?? null);
-          setRefNowMs(Date.now());
-          setLoading(false);
-        })
-        .catch((err) => {
-          if (!active) return;
-          setError(err instanceof Error ? err.message : "Failed to load results");
-          setLoading(false);
-        });
+      fetchLatest();
     };
 
-    fetchLatest();
-    const interval = window.setInterval(fetchLatest, 4000);
-    window.addEventListener("focus", fetchLatest);
+    const t = window.setTimeout(poll, 0);
+    const interval = window.setInterval(poll, 4000);
+    window.addEventListener("focus", poll);
     return () => {
       active = false;
+      window.clearTimeout(t);
       window.clearInterval(interval);
-      window.removeEventListener("focus", fetchLatest);
+      window.removeEventListener("focus", poll);
     };
-  }, [formId]);
+  }, [fetchLatest]);
 
   if (loading) {
     return (
@@ -151,7 +164,19 @@ function ResultsContent() {
   };
 
   const countAnswered = (r: FormResponseRecord) =>
+    r.answeredCount ??
     flatQuestions.filter((q) => String(r.answers?.[q.id] || "").trim().length > 0).length;
+
+  const formatRelativeTime = (iso: string) => {
+    if (!refNowMs) return "";
+    const ts = new Date(iso).getTime();
+    if (Number.isNaN(ts)) return "";
+    const diffSec = Math.max(0, Math.round((refNowMs - ts) / 1000));
+    if (diffSec < 60) return "Just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return `${Math.floor(diffSec / 86400)}d ago`;
+  };
 
   const ratingQuestions = flatQuestions.filter((q) => q.type === "rating");
   const allRatingNums: number[] = [];
@@ -219,54 +244,74 @@ function ResultsContent() {
 
       {/* Typeform-Style Sub-Tabs Navigation */}
       <nav className="border-b border-[#EAEAEF] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-1 sm:gap-2 overflow-x-auto px-5 sm:px-8">
-          {(
-            [
-              { id: "performance", label: "Form performance", icon: BarChart3 },
-              { id: "summary", label: "Response summary", icon: ListChecks },
-              {
-                id: "responses",
-                label: "Responses",
-                count: responses.length,
-                icon: Table2,
-              },
-              {
-                id: "individual",
-                label: "Individual responses",
-                count: filteredResponses.length,
-                icon: UserCheck,
-              },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeSubTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveSubTab(tab.id)}
-                className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-[13.5px] transition-colors ${
-                  isActive
-                    ? "border-[#2A222B] font-semibold text-[#2A222B]"
-                    : "border-transparent font-medium text-[#5E5460] hover:text-[#2A222B]"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
-                {"count" in tab && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                      isActive
-                        ? "bg-[#F3EEFF] text-[#6D28D9]"
-                        : "bg-[#F3F2F6] text-[#5E5460]"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 sm:px-8">
+          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto">
+            {(
+              [
+                { id: "performance", label: "Form performance", icon: BarChart3 },
+                { id: "summary", label: "Response summary", icon: ListChecks },
+                {
+                  id: "responses",
+                  label: "Responses",
+                  count: responses.length,
+                  icon: Table2,
+                },
+                {
+                  id: "individual",
+                  label: "Individual responses",
+                  count: filteredResponses.length,
+                  icon: UserCheck,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeSubTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveSubTab(tab.id)}
+                  className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-[13.5px] transition-colors ${
+                    isActive
+                      ? "border-[#2A222B] font-semibold text-[#2A222B]"
+                      : "border-transparent font-medium text-[#5E5460] hover:text-[#2A222B]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tab.label}</span>
+                  {"count" in tab && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        isActive
+                          ? "bg-[#F3EEFF] text-[#6D28D9]"
+                          : "bg-[#F3F2F6] text-[#5E5460]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:flex items-center gap-2 shrink-0 text-[11.5px] text-[#5E5460]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2.5 py-0.5 font-semibold text-[#1F7A70]">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1F7A70] opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#1F7A70]" />
+              </span>
+              Live {lastSyncedAt ? `· ${lastSyncedAt}` : ""}
+            </span>
+            <button
+              type="button"
+              onClick={fetchLatest}
+              title="Refresh live results"
+              className="rounded-lg border border-[#EAEAEF] p-1.5 text-[#5E5460] hover:bg-[#FAF9FB] hover:text-[#2A222B]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -315,7 +360,7 @@ function ResultsContent() {
                   Starts (incl. partial)
                 </p>
                 <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
-                  {responses.length}
+                  {analytics?.totalStarts ?? responses.length}
                 </p>
                 <p className="mt-1 text-[11.5px] text-[#5E5460]">
                   {completedCount} full · {partialCount} half-filled
@@ -329,7 +374,9 @@ function ResultsContent() {
                 <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
                   {completedCount}
                 </p>
-                <p className="mt-1 text-[11.5px] text-[#5E5460]">Completed forms</p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">
+                  {analytics?.recent24hCount ? `${analytics.recent24hCount} in last 24h` : "Completed forms"}
+                </p>
               </div>
 
               <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
@@ -346,16 +393,81 @@ function ResultsContent() {
 
               <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
                 <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
-                  {avgRating ? "Avg. Time / Rating" : "Time to Complete"}
+                  Time to Complete
                 </p>
                 <p className="mt-2 text-[30px] font-bold tracking-[-0.03em] tabular-nums text-[#6D28D9]">
                   {analytics ? formatDuration(analytics.avgDurationSec) : "—"}
                 </p>
                 <p className="mt-1 text-[11.5px] text-[#5E5460]">
-                  {avgRating ? `Avg rating: ${avgRating} / 5 ★` : "Tracked on live submits"}
+                  {analytics?.fastestDurationSec
+                    ? `${formatDuration(analytics.fastestDurationSec)} – ${formatDuration(analytics.slowestDurationSec || 0)}`
+                    : avgRating
+                      ? `Avg rating: ${avgRating} / 5 ★`
+                      : "Tracked on live submits"}
                 </p>
               </div>
             </div>
+
+            {/* 7-Day Live Submission Activity */}
+            {analytics?.responsesPerDay && analytics.responsesPerDay.length > 0 && (
+              <section className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#2A222B]">
+                      7-Day Live Activity
+                    </h2>
+                    <p className="text-[12.5px] text-[#5E5460]">
+                      Daily completed vs. half-filled submissions
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11.5px] text-[#5E5460]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-[#6D28D9]" /> Completed
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" /> Half-filled
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-7 gap-2.5 items-end h-28 pt-2">
+                  {(() => {
+                    const maxDay = Math.max(
+                      1,
+                      ...analytics.responsesPerDay.map((d) => d.completed + d.partial)
+                    );
+                    return analytics.responsesPerDay.map((d) => {
+                      const total = d.completed + d.partial;
+                      const compH = Math.round((d.completed / maxDay) * 72);
+                      const partH = Math.round((d.partial / maxDay) * 72);
+                      return (
+                        <div key={d.date} className="flex flex-col items-center gap-1.5">
+                          <span className="text-[11px] font-semibold tabular-nums text-[#5E5460]">
+                            {total}
+                          </span>
+                          <div className="w-full max-w-[36px] flex flex-col justify-end rounded-md bg-[#FAF9FB] h-[72px] overflow-hidden">
+                            {partH > 0 && (
+                              <div
+                                className="w-full bg-amber-400"
+                                style={{ height: `${partH}px` }}
+                              />
+                            )}
+                            {compH > 0 && (
+                              <div
+                                className="w-full bg-[#6D28D9]"
+                                style={{ height: `${compH}px` }}
+                              />
+                            )}
+                          </div>
+                          <span className="text-[10.5px] text-[#5E5460]">
+                            {d.date.slice(5)}
+                          </span>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </section>
+            )}
 
             {/* Question Drop-Off Funnel */}
             {flatQuestions.length > 0 && (
@@ -604,7 +716,8 @@ function ResultsContent() {
                   <tr>
                     <th className="px-4 py-3 font-semibold">Submitted / Saved</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Progress</th>
+                    <th className="px-4 py-3 font-semibold">Completion</th>
+                    <th className="px-4 py-3 font-semibold">Time Taken</th>
                     {responses.some((r) => r.answers.__score !== undefined) && (
                       <th className="px-4 py-3 font-semibold">Score</th>
                     )}
@@ -619,7 +732,7 @@ function ResultsContent() {
                   {filteredResponses.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={flatQuestions.length + 4}
+                        colSpan={flatQuestions.length + 5}
                         className="px-4 py-8 text-center text-[13px] text-[#5E5460]"
                       >
                         No submissions match your current filters.
@@ -628,6 +741,11 @@ function ResultsContent() {
                   ) : (
                     filteredResponses.map((r, rIdx) => {
                       const ansCount = countAnswered(r);
+                      const compPct =
+                        r.completionPercent ??
+                        (flatQuestions.length > 0
+                          ? Math.round((ansCount / flatQuestions.length) * 100)
+                          : 0);
                       return (
                         <tr
                           key={r.id}
@@ -635,7 +753,12 @@ function ResultsContent() {
                           className="cursor-pointer hover:bg-[#FAF9FB] transition-colors"
                         >
                           <td className="px-4 py-3 whitespace-nowrap text-[#5E5460]">
-                            {new Date(r.submittedAt).toLocaleString()}
+                            <div className="font-medium text-[#2A222B]">
+                              {formatRelativeTime(r.submittedAt) || new Date(r.submittedAt).toLocaleDateString()}
+                            </div>
+                            <div className="text-[11px] text-[#8E8A94]">
+                              {new Date(r.submittedAt).toLocaleString()}
+                            </div>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap">
                             {r.isPartial ? (
@@ -648,8 +771,21 @@ function ResultsContent() {
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-[12px] font-medium tabular-nums text-[#5E5460]">
-                            {ansCount}/{flatQuestions.length}
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[#EFEFEF]">
+                                <div
+                                  className={`h-full rounded-full ${r.isPartial ? "bg-amber-400" : "bg-[#1F7A70]"}`}
+                                  style={{ width: `${compPct}%` }}
+                                />
+                              </div>
+                              <span className="text-[11.5px] font-medium tabular-nums text-[#5E5460]">
+                                {ansCount}/{flatQuestions.length} ({compPct}%)
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-[12px] tabular-nums text-[#5E5460]">
+                            {r.durationSec ? formatDuration(r.durationSec) : "—"}
                           </td>
                           {responses.some((item) => item.answers.__score !== undefined) && (
                             <td className="px-4 py-3 font-semibold text-[#8F43EE]">
@@ -814,11 +950,29 @@ function ResultsContent() {
                         )}
                       </div>
                       <p className="mt-1 text-[12.5px] text-[#5E5460]">
-                        {new Date(selectedResponse.submittedAt).toLocaleString()} ·{" "}
+                        {formatRelativeTime(selectedResponse.submittedAt)} ({new Date(selectedResponse.submittedAt).toLocaleString()}) ·{" "}
                         {countAnswered(selectedResponse)} of {flatQuestions.length} questions answered
                         {selectedResponse.answers.__score !== undefined &&
                           ` · Score: ${selectedResponse.answers.__score}`}
                       </p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11.5px]">
+                        <span className="rounded-md bg-[#FAF9FB] border border-[#EAEAEF] px-2 py-0.5 font-medium text-[#5E5460]">
+                          Time: {selectedResponse.durationSec ? formatDuration(selectedResponse.durationSec) : "—"}
+                        </span>
+                        <span className="rounded-md bg-[#FAF9FB] border border-[#EAEAEF] px-2 py-0.5 font-medium text-[#5E5460]">
+                          Completion: {selectedResponse.completionPercent ?? 0}%
+                        </span>
+                        {selectedResponse.stepsViewed ? (
+                          <span className="rounded-md bg-[#FAF9FB] border border-[#EAEAEF] px-2 py-0.5 font-medium text-[#5E5460]">
+                            Steps viewed: {selectedResponse.stepsViewed}
+                          </span>
+                        ) : null}
+                        {selectedResponse.sessionId && (
+                          <span className="rounded-md bg-[#FAF9FB] border border-[#EAEAEF] px-2 py-0.5 font-mono text-[10.5px] text-[#5E5460]">
+                            {selectedResponse.sessionId}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5">

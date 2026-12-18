@@ -4,7 +4,7 @@ import json
 import re
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException
@@ -390,30 +390,70 @@ def get_form_responses(form_id: str):
             (form_id,),
         ).fetchall()
 
-        responses = [
-            {
-                "id": r["id"],
-                "formId": r["form_id"],
-                "answers": json.loads(r["answers"]),
-                "submittedAt": r["submitted_at"],
-                "isPartial": bool(r["is_partial"]),
-            }
-            for r in rows
-        ]
-        completed_responses = [r for r in responses if not r["isPartial"]]
-
         event_rows = conn.execute(
             "SELECT session_id, event_type, question_id, duration_ms FROM form_events WHERE form_id = ?",
             (form_id,),
         ).fetchall()
+
+        duration_by_session: Dict[str, float] = {}
+        steps_by_session: Dict[str, set] = {}
+        for e in event_rows:
+            sid = e["session_id"] or ""
+            if sid and e["event_type"] == "complete" and (e["duration_ms"] or 0) > 0:
+                duration_by_session[sid] = round(e["duration_ms"] / 1000, 1)
+            if sid and e["event_type"] == "step" and e["question_id"]:
+                steps_by_session.setdefault(sid, set()).add(e["question_id"])
+
+        form_questions = json.loads(form_row["questions"]) if form_row["questions"] else []
+        flat_q_ids = [
+            child.get("id")
+            for q in form_questions
+            for child in (q.get("children") or [q])
+            if child.get("id")
+        ]
+        total_q_count = len(flat_q_ids)
+
+        responses = []
+        for r in rows:
+            ans_dict = json.loads(r["answers"])
+            sid = r["session_id"] or ""
+            ans_count = sum(
+                1 for qid in flat_q_ids if str(ans_dict.get(qid, "") or "").strip()
+            )
+            comp_pct = (
+                round((ans_count / total_q_count) * 100) if total_q_count > 0 else 0
+            )
+            responses.append(
+                {
+                    "id": r["id"],
+                    "formId": r["form_id"],
+                    "sessionId": sid,
+                    "answers": ans_dict,
+                    "submittedAt": r["submitted_at"],
+                    "isPartial": bool(r["is_partial"]),
+                    "durationSec": duration_by_session.get(sid),
+                    "stepsViewed": len(steps_by_session.get(sid, set())),
+                    "answeredCount": ans_count,
+                    "totalQuestions": total_q_count,
+                    "completionPercent": comp_pct,
+                }
+            )
+        completed_responses = [r for r in responses if not r["isPartial"]]
+
         view_sessions = {e["session_id"] for e in event_rows if e["event_type"] == "view"}
+        start_sessions = {
+            e["session_id"] for e in event_rows if e["event_type"] in ("step", "partial", "complete")
+        }
         complete_events = [e for e in event_rows if e["event_type"] == "complete"]
         partial_count = sum(1 for r in responses if r["isPartial"]) or sum(
             1 for e in event_rows if e["event_type"] == "partial"
         )
         durations = [e["duration_ms"] for e in complete_events if e["duration_ms"] > 0]
         avg_duration_sec = round(sum(durations) / len(durations) / 1000, 1) if durations else 0.0
+        fastest_duration_sec = round(min(durations) / 1000, 1) if durations else 0.0
+        slowest_duration_sec = round(max(durations) / 1000, 1) if durations else 0.0
         total_views = max(len(view_sessions), len(completed_responses))
+        total_starts = max(len(start_sessions), len(responses))
         completion_rate = (
             round((len(completed_responses) / total_views) * 100)
             if total_views > 0
@@ -424,16 +464,47 @@ def get_form_responses(form_id: str):
             if e["event_type"] == "step" and e["question_id"]:
                 step_views.setdefault(e["question_id"], set()).add(e["session_id"])
 
+        now_dt = datetime.now(timezone.utc)
+        day_buckets: Dict[str, Dict[str, int]] = {}
+        for d_off in range(6, -1, -1):
+            d_key = (now_dt - timedelta(days=d_off)).strftime("%Y-%m-%d")
+            day_buckets[d_key] = {"completed": 0, "partial": 0}
+        recent_24h = 0
+        for r in responses:
+            raw_ts = (r["submittedAt"] or "").replace("Z", "+00:00")
+            try:
+                dt = datetime.fromisoformat(raw_ts)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if (now_dt - dt).total_seconds() <= 86400:
+                    recent_24h += 1
+                d_key = dt.strftime("%Y-%m-%d")
+                if d_key in day_buckets:
+                    if r["isPartial"]:
+                        day_buckets[d_key]["partial"] += 1
+                    else:
+                        day_buckets[d_key]["completed"] += 1
+            except ValueError:
+                pass
+
         return {
             "form": row_to_form(form_row, len(completed_responses)),
             "responses": responses,
             "analytics": {
                 "totalViews": total_views,
+                "totalStarts": total_starts,
                 "completedCount": len(completed_responses),
                 "completionRate": completion_rate,
                 "avgDurationSec": avg_duration_sec,
+                "fastestDurationSec": fastest_duration_sec,
+                "slowestDurationSec": slowest_duration_sec,
                 "partialCount": partial_count,
+                "recent24hCount": recent_24h,
                 "viewsByQuestion": {k: len(v) for k, v in step_views.items()},
+                "responsesPerDay": [
+                    {"date": k, "completed": v["completed"], "partial": v["partial"]}
+                    for k, v in day_buckets.items()
+                ],
             },
         }
     finally:

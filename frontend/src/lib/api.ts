@@ -166,11 +166,16 @@ export interface FormTheme {
 
 export interface FormAnalytics {
   totalViews: number;
+  totalStarts?: number;
   completedCount: number;
   completionRate: number;
   avgDurationSec: number;
+  fastestDurationSec?: number;
+  slowestDurationSec?: number;
   partialCount: number;
+  recent24hCount?: number;
   viewsByQuestion: Record<string, number>;
+  responsesPerDay?: { date: string; completed: number; partial: number }[];
 }
 
 export interface FormRecord {
@@ -189,9 +194,15 @@ export interface FormRecord {
 export interface FormResponseRecord {
   id: string;
   formId: string;
+  sessionId?: string;
   answers: Record<string, string>;
   submittedAt: string;
   isPartial?: boolean;
+  durationSec?: number | null;
+  stepsViewed?: number;
+  answeredCount?: number;
+  totalQuestions?: number;
+  completionPercent?: number;
 }
 
 const API_BASE =
