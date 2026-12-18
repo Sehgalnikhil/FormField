@@ -371,7 +371,27 @@ export function AIAssistantPanel({
           </div>
         </div>
       ) : (
-        <div className="relative z-10 flex-1 overflow-y-auto px-3.5 py-4 flex flex-col justify-end space-y-2.5">
+        <div className="relative z-10 flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+          {/* Compact Active Session Header */}
+          <div className="flex items-center justify-between rounded-[11px] border border-[#EAE8F2] bg-white/85 px-3 py-2 backdrop-blur-xs">
+            <div className="flex items-center gap-2">
+              <span
+                className="h-5 w-5 rounded-full shadow-xs"
+                style={{
+                  background:
+                    "radial-gradient(circle at 40% 38%, #6D28D9 0%, #A855F7 55%, #EDE9FE 100%)",
+                }}
+              />
+              <span className="text-[11.5px] font-semibold text-[#191919]">
+                Active session
+              </span>
+            </div>
+            <span className="rounded-full bg-[#F5EEFD] px-2 py-0.5 text-[10.5px] font-semibold text-[#6D28D9] tabular-nums">
+              {messages.length} {messages.length === 1 ? "msg" : "msgs"}
+            </span>
+          </div>
+
+          <div className="flex flex-col space-y-2.5">
           <AnimatePresence initial={false}>
           {messages.map((msg) => (
             <motion.div
@@ -379,10 +399,10 @@ export function AIAssistantPanel({
               initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className={`rounded-[11px] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#29252B] ${
+              className={`rounded-[12px] px-3.5 py-2.5 text-[12.5px] leading-[1.45] ${
                 msg.role === "user"
-                  ? "bg-[#F4F4F5] self-end ml-4"
-                  : "bg-[#F5EDFC] self-start mr-2 border border-[#EADAF8] shadow-2xs"
+                  ? "bg-[#29252B] text-white self-end ml-6 shadow-xs"
+                  : "bg-[#F5EDFC] text-[#191919] self-start mr-2 border border-[#EADAF8] shadow-2xs"
               }`}
             >
               <p>{msg.text}</p>
@@ -439,6 +459,7 @@ export function AIAssistantPanel({
               <span>Formfield AI is thinking...</span>
             </motion.div>
           )}
+          </div>
           <div ref={bottomRef} />
         </div>
       )}
