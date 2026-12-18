@@ -20,6 +20,9 @@ import {
   RotateCcw,
   Sparkles,
   CreditCard,
+  FileText,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 import { api, FormRecord, QuestionItem } from "@/lib/api";
 import { ContactSalesFlow } from "@/components/respondent/ContactSalesFlow";
@@ -170,8 +173,20 @@ function PublicFormContent() {
   const [submitted, setSubmitted] = useState(false);
   const [submittedScore, setSubmittedScore] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragOverFile, setDragOverFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
+
+  const showToast = useCallback((msg: string, type: "success" | "error" = "success") => {
+    setToast({ msg, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
   const autoAdvanceTimer = useRef<number | null>(null);
   const partialSaveTimer = useRef<number | null>(null);
   const sessionIdRef = useRef<string>("");
@@ -439,6 +454,7 @@ function PublicFormContent() {
           );
           setSubmittedScore(res.score ?? null);
           setSubmitted(true);
+          showToast("Response submitted!", "success");
           void api.recordFormEvent(form.slug, {
             sessionId: sessionIdRef.current,
             eventType: "complete",
@@ -509,7 +525,7 @@ function PublicFormContent() {
         await finishSubmission();
       }
     },
-    [form, currentQ, submitting, questions, step, validateItemValue]
+    [form, currentQ, submitting, questions, step, validateItemValue, showToast]
   );
 
   const handleNext = useCallback(() => {
@@ -1296,47 +1312,121 @@ function PublicFormContent() {
                       }}
                     />
                   ) : currentQ.variant === "file_upload" ? (
-                    <label className="flex max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed border-current/30 bg-current/[0.04] px-6 py-8 text-center transition-colors hover:border-current/60 hover:bg-current/[0.08]">
-                      {uploading ? (
-                        <Loader2 className="h-6 w-6 animate-spin opacity-75" />
-                      ) : (
-                        <Upload className="h-6 w-6 opacity-75" />
-                      )}
-                      <span className="text-[14.5px] font-medium">
-                        {uploading
-                          ? "Uploading file..."
-                          : answers[currentQ.id]
-                          ? `Uploaded: ${answers[currentQ.id].split("|")[0]}`
-                          : "Choose a file or drop it here"}
-                      </span>
-                      <span className="text-[12px] opacity-60">
-                        Uploads directly to server storage (max 10 MB)
-                      </span>
-                      <input
-                        type="file"
-                        disabled={uploading}
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploading(true);
-                          setError(null);
-                          try {
-                            const uploaded = await api.uploadPublicFile(slug, file);
-                            setAnswers({
-                              ...answers,
-                              [currentQ.id]: `${uploaded.fileName} (${uploaded.sizeKb} KB)|${uploaded.url}`,
-                            });
-                          } catch (err) {
-                            setError(
-                              err instanceof Error ? err.message : "File upload failed"
-                            );
-                          } finally {
-                            setUploading(false);
-                          }
-                        }}
-                      />
-                    </label>
+                    (() => {
+                      const rawUpload = answers[currentQ.id] || "";
+                      const hasUploaded = rawUpload.includes("|/api/uploads/");
+                      const [uploadedLabel, uploadedPath] = hasUploaded
+                        ? rawUpload.split("|")
+                        : [rawUpload, ""];
+
+                      const handleFileSelected = async (file: File | undefined) => {
+                        if (!file) return;
+                        if (file.size > 10 * 1024 * 1024) {
+                          const msg = "File exceeds 10 MB limit.";
+                          setError(msg);
+                          showToast(msg, "error");
+                          return;
+                        }
+                        setUploading(true);
+                        setError(null);
+                        try {
+                          const uploaded = await api.uploadPublicFile(slug, file);
+                          setAnswers({
+                            ...answers,
+                            [currentQ.id]: `${uploaded.fileName} (${uploaded.sizeKb} KB)|${uploaded.url}`,
+                          });
+                          showToast(`Uploaded ${uploaded.fileName} (${uploaded.sizeKb} KB)`, "success");
+                        } catch (err) {
+                          const msg = err instanceof Error ? err.message : "File upload failed";
+                          setError(msg);
+                          showToast(msg, "error");
+                        } finally {
+                          setUploading(false);
+                        }
+                      };
+
+                      return (
+                        <div className="max-w-md space-y-3">
+                          <label
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setDragOverFile(true);
+                            }}
+                            onDragLeave={() => setDragOverFile(false)}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              setDragOverFile(false);
+                              const file = e.dataTransfer.files?.[0];
+                              void handleFileSelected(file);
+                            }}
+                            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed px-6 py-8 text-center transition-all ${
+                              dragOverFile
+                                ? "border-current bg-current/[0.12] scale-[1.01]"
+                                : "border-current/30 bg-current/[0.04] hover:border-current/60 hover:bg-current/[0.08]"
+                            }`}
+                          >
+                            {uploading ? (
+                              <Loader2 className="h-6 w-6 animate-spin opacity-75" />
+                            ) : (
+                              <Upload className="h-6 w-6 opacity-75" />
+                            )}
+                            <span className="text-[14.5px] font-medium">
+                              {uploading
+                                ? "Uploading file..."
+                                : hasUploaded
+                                ? "Drop a new file to replace"
+                                : "Choose a file or drop it here"}
+                            </span>
+                            <span className="text-[12px] opacity-65">
+                              Supports CSV, PDF, DOC, DOCX &amp; images (max 10 MB)
+                            </span>
+                            <input
+                              type="file"
+                              accept=".csv,.pdf,.doc,.docx,.txt,.xlsx,.xls,text/csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*"
+                              disabled={uploading}
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                void handleFileSelected(file);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+
+                          {hasUploaded && (
+                            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-current/25 bg-current/[0.06] px-3.5 py-2.5 text-[13px]">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <FileText className="h-4 w-4 shrink-0 opacity-80" />
+                                <span className="truncate font-medium">{uploadedLabel}</span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <a
+                                  href={`${API_BASE}${uploadedPath}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="rounded-md border border-current/25 px-2 py-0.5 text-[11.5px] font-medium hover:bg-current/10"
+                                >
+                                  Open
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = { ...answers };
+                                    delete next[currentQ.id];
+                                    setAnswers(next);
+                                    showToast("Removed uploaded file", "success");
+                                  }}
+                                  aria-label="Remove uploaded file"
+                                  className="rounded-md p-1 opacity-70 hover:bg-current/10 hover:opacity-100"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
                   ) : currentQ.variant === "scheduler" ? (
                     (() => {
                       const raw = answers[currentQ.id] || "";
@@ -1929,6 +2019,31 @@ function PublicFormContent() {
           )}
         </footer>
       )}
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-medium shadow-xl backdrop-blur-md border ${
+              toast.type === "error"
+                ? "border-rose-400/30 bg-rose-950/90 text-rose-100"
+                : "border-white/15 bg-[#241E26]/95 text-white"
+            }`}
+          >
+            {toast.type === "error" ? (
+              <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            )}
+            <span>{toast.msg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

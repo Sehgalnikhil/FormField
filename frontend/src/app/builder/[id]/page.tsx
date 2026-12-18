@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Loader2,
   X,
@@ -11,6 +12,8 @@ import {
   Smartphone,
   ArrowRight,
   Check,
+  CheckCircle2,
+  AlertCircle,
   GitBranch,
   Send,
   RotateCcw,
@@ -128,6 +131,17 @@ function BuilderContent() {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [logicModalOpen, setLogicModalOpen] = useState(false);
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
+
+  const showToast = useCallback((msg: string, type: "success" | "error" = "success") => {
+    setToast({ msg, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
   const [copilotPrompt, setCopilotPrompt] = useState("");
   const [canUndo, setCanUndo] = useState(false);
   const pastFormsRef = useRef<FormRecord[]>([]);
@@ -307,6 +321,7 @@ function BuilderContent() {
     const next = { ...form, questions: [...form.questions, newQ] };
     scheduleAutosave(next);
     setSelection({ kind: "question", id: newQ.id });
+    showToast(`Added ${(variant || type).replace("_", " ")} question`);
   };
 
   const handleDuplicateQuestion = (id: string) => {
@@ -326,15 +341,20 @@ function BuilderContent() {
     nextQs.splice(idx + 1, 0, copy);
     scheduleAutosave({ ...form, questions: nextQs });
     setSelection({ kind: "question", id: copy.id });
+    showToast("Question duplicated");
   };
 
   const handleDeleteQuestion = (id: string) => {
-    if (form.questions.length <= 1) return;
+    if (form.questions.length <= 1) {
+      showToast("Form must have at least one question", "error");
+      return;
+    }
     const nextQs = form.questions.filter((q) => q.id !== id);
     scheduleAutosave({ ...form, questions: nextQs });
     if (selection.kind === "question" && selection.id === id) {
       setSelection({ kind: "question", id: nextQs[0].id });
     }
+    showToast("Question deleted");
   };
 
   const handleUpdateChild = (
@@ -423,6 +443,11 @@ function BuilderContent() {
     const ok = await flushSave(nextStatus);
     if (ok && nextStatus === "published") {
       setPublishModalOpen(true);
+      showToast("Form published & live!");
+    } else if (ok) {
+      showToast("Form moved to draft");
+    } else {
+      showToast("Failed to update publish status", "error");
     }
   };
 
@@ -1835,6 +1860,31 @@ function BuilderContent() {
         onClose={() => setPublishModalOpen(false)}
         onOpenConnectTab={() => setActiveTopTab("connect")}
       />
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            role="status"
+            aria-live="polite"
+            className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-medium shadow-xl border ${
+              toast.type === "error"
+                ? "border-rose-300 bg-rose-950 text-rose-100"
+                : "border-white/10 bg-[#29252B] text-white"
+            }`}
+          >
+            {toast.type === "error" ? (
+              <AlertCircle className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            )}
+            <span>{toast.msg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

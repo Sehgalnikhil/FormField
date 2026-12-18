@@ -1008,9 +1008,12 @@ export function CentralCanvas({
 
                     {activeQ.type === "short_text" &&
                       activeQ.variant === "file_upload" && (
-                        <div className="max-w-sm rounded-[10px] border-2 border-dashed border-current/25 px-4 py-6 text-center text-[13px] opacity-65">
+                        <div className="max-w-sm rounded-[10px] border-2 border-dashed border-current/25 px-4 py-6 text-center text-[13px] opacity-75">
                           <Upload className="mx-auto mb-1.5 h-5 w-5" />
-                          <span>Upload a file</span>
+                          <p className="font-medium">Upload a file</p>
+                          <p className="mt-1 text-[11px] opacity-70">
+                            CSV, PDF, DOC, DOCX &amp; images (max 10 MB)
+                          </p>
                         </div>
                       )}
 
