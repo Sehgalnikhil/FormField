@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { api } from "@/lib/api";
 import {
   Sparkles,
@@ -285,26 +285,39 @@ export function AIAssistantPanel({
       {messages.length === 0 ? (
         <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-4 text-center">
           {/* Glowing 3D Lavender/Violet Orb */}
-          <motion.div
-            aria-hidden="true"
-            animate={
-              prefersReducedMotion
-                ? undefined
-                : { scale: [1, 1.035, 1] }
-            }
-            transition={{
-              repeat: Infinity,
-              duration: 4.5,
-              ease: "easeInOut",
-            }}
-            className="relative flex h-[88px] w-[88px] items-center justify-center rounded-full shadow-[0_14px_34px_rgba(124,58,237,0.22)]"
-            style={{
-              background:
-                "radial-gradient(circle at 46% 42%, #7C3AED 0%, #A855F7 32%, #E9D5FF 68%, #FFFFFF 100%)",
-            }}
-          >
-            <span className="absolute inset-[5px] rounded-full border border-white/55" />
-          </motion.div>
+          <div className="relative flex items-center justify-center">
+            <motion.span
+              aria-hidden="true"
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { scale: [1, 1.22, 1], opacity: [0.35, 0.12, 0.35] }
+              }
+              transition={{ repeat: Infinity, duration: 3.4, ease: "easeInOut" }}
+              className="absolute h-[108px] w-[108px] rounded-full bg-[#A855F7]/25 blur-md"
+            />
+            <motion.div
+              aria-hidden="true"
+              animate={
+                prefersReducedMotion
+                  ? undefined
+                  : { scale: [1, 1.045, 1], rotate: [0, 6, 0] }
+              }
+              transition={{
+                repeat: Infinity,
+                duration: 4.5,
+                ease: "easeInOut",
+              }}
+              className="relative flex h-[88px] w-[88px] items-center justify-center rounded-full shadow-[0_14px_34px_rgba(124,58,237,0.28)]"
+              style={{
+                background:
+                  "radial-gradient(circle at 42% 38%, #6D28D9 0%, #9333EA 36%, #DDD6FE 74%, #FFFFFF 100%)",
+              }}
+            >
+              <span className="absolute inset-[5px] rounded-full border border-white/60" />
+              <Sparkles className="h-6 w-6 text-white/90 drop-shadow-xs" />
+            </motion.div>
+          </div>
 
           <h2 className="mt-4 text-[20px] font-bold tracking-[-0.025em] leading-[1.2] text-[#191919]">
             Build forms faster
@@ -333,13 +346,18 @@ export function AIAssistantPanel({
                 prompt: "Make an event registration form",
                 icon: <FlaskConical className="h-4 w-4 text-[#7C3AED]" />,
               },
-            ].map((item) => (
-              <button
+            ].map((item, idx) => (
+              <motion.button
                 key={item.label}
                 type="button"
                 disabled={generating}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05, duration: 0.22 }}
+                whileHover={prefersReducedMotion ? undefined : { y: -1.5 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                 onClick={() => void sendMessage(item.prompt)}
-                className="group flex w-full items-center justify-between gap-2 rounded-[11px] border border-[#EAE8F2] bg-white/95 px-3 py-2.5 text-left shadow-[0_1px_3px_rgba(25,25,25,0.03)] transition-all hover:border-[#CFC4EE] hover:shadow-[0_4px_12px_rgba(124,58,237,0.08)] disabled:opacity-50"
+                className="group flex w-full items-center justify-between gap-2 rounded-[11px] border border-[#EAE8F2] bg-white/95 px-3 py-2.5 text-left shadow-[0_1px_3px_rgba(25,25,25,0.03)] transition-colors hover:border-[#CFC4EE] hover:shadow-[0_4px_12px_rgba(124,58,237,0.09)] disabled:opacity-50"
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="shrink-0">{item.icon}</span>
@@ -347,20 +365,24 @@ export function AIAssistantPanel({
                     {item.label}
                   </span>
                 </span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B6670] transition-transform group-hover:translate-x-0.5 group-hover:text-[#191919]" />
-              </button>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6B6670] transition-transform group-hover:translate-x-0.5 group-hover:text-[#7C3AED]" />
+              </motion.button>
             ))}
           </div>
         </div>
       ) : (
         <div className="relative z-10 flex-1 overflow-y-auto px-3.5 py-4 flex flex-col justify-end space-y-2.5">
+          <AnimatePresence initial={false}>
           {messages.map((msg) => (
-            <div
+            <motion.div
               key={msg.id}
-              className={`rounded-[10px] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#29252B] ${
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className={`rounded-[11px] px-3 py-2.5 text-[12.5px] leading-[1.45] text-[#29252B] ${
                 msg.role === "user"
-                  ? "bg-[#F4F4F5] self-start"
-                  : "bg-[#F5EDFC] self-start border border-[#EADAF8]"
+                  ? "bg-[#F4F4F5] self-end ml-4"
+                  : "bg-[#F5EDFC] self-start mr-2 border border-[#EADAF8] shadow-2xs"
               }`}
             >
               <p>{msg.text}</p>
@@ -388,13 +410,34 @@ export function AIAssistantPanel({
                   <span>Confirm &amp; create form</span>
                 </button>
               )}
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
           {generating && (
-            <div className="self-start inline-flex items-center gap-2 rounded-[10px] border border-[#EADAF8] bg-[#F5EDFC] px-3 py-2 text-[12px] text-[#5B21B6]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="self-start inline-flex items-center gap-2 rounded-[11px] border border-[#EADAF8] bg-[#F5EDFC] px-3 py-2 text-[12px] font-medium text-[#5B21B6]"
+            >
+              <span className="flex items-center gap-1">
+                <motion.span
+                  animate={{ opacity: [0.3, 1, 0.3] }}
+                  transition={{ repeat: Infinity, duration: 0.9, delay: 0 }}
+                  className="h-1.5 w-1.5 rounded-full bg-[#7C3AED]"
+                />
+                <motion.span
+                  animate={{ opacity: [0.3, 1, 0.3] }}
+                  transition={{ repeat: Infinity, duration: 0.9, delay: 0.2 }}
+                  className="h-1.5 w-1.5 rounded-full bg-[#7C3AED]"
+                />
+                <motion.span
+                  animate={{ opacity: [0.3, 1, 0.3] }}
+                  transition={{ repeat: Infinity, duration: 0.9, delay: 0.4 }}
+                  className="h-1.5 w-1.5 rounded-full bg-[#7C3AED]"
+                />
+              </span>
               <span>Formfield AI is thinking...</span>
-            </div>
+            </motion.div>
           )}
           <div ref={bottomRef} />
         </div>

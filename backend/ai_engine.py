@@ -291,6 +291,41 @@ def copilot_edit_form(
     if "email" in lower:
         next_qs.append({"id": _new_qid(), "type": "email", "title": "What is your email address?", "required": True, "options": []})
         return {"summary": "Added a validated Email question.", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "file" in lower or "upload" in lower or "resume" in lower or "cv" in lower or "document" in lower:
+        next_qs.append({
+            "id": _new_qid(),
+            "type": "short_text",
+            "variant": "file_upload",
+            "title": "Upload your supporting document (PDF, DOC, or CSV)",
+            "description": "Drag and drop or browse a file up to 10 MB.",
+            "required": False,
+            "options": [],
+        })
+        return {"summary": "Added a File Upload question (supports CSV, PDF, DOC, DOCX).", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "yes/no" in lower or "yes or no" in lower:
+        next_qs.append({"id": _new_qid(), "type": "yes_no", "title": "Would you like to proceed?", "required": True, "options": ["Yes", "No"]})
+        return {"summary": "Added a Yes/No question.", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "dropdown" in lower:
+        next_qs.append({"id": _new_qid(), "type": "multiple_choice", "variant": "dropdown", "title": "Select an option from the dropdown", "required": True, "options": ["Option 1", "Option 2", "Option 3"]})
+        return {"summary": "Added a Dropdown question.", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "description" in lower or "help text" in lower or "polish" in lower or "rewrite" in lower:
+        updated_count = 0
+        for q in next_qs:
+            if not (q.get("description") or "").strip():
+                q["description"] = "Please provide an accurate response so we can tailor your experience."
+                updated_count += 1
+        return {"summary": f"Added helpful descriptions to {updated_count} question(s).", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    if "randomize" in lower:
+        cnt = 0
+        for q in next_qs:
+            if q.get("type") == "multiple_choice" and q.get("options"):
+                q["randomize"] = True
+                cnt += 1
+        return {"summary": f"Enabled option randomization on {cnt} choice question(s).", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
+    for lang in ("Spanish", "French", "German", "Portuguese", "Hindi", "Japanese"):
+        if lang.lower() in lower:
+            next_theme["language"] = lang
+            return {"summary": f"Switched form respondent language to {lang}.", "questions": next_qs, "theme": next_theme, "mode": "smart_copilot"}
 
     # Fallback: add a new question with the user's prompt as title
     next_qs.append({"id": _new_qid(), "type": "short_text", "title": cmd, "required": True, "options": []})
