@@ -47,8 +47,10 @@ import {
   Users,
   ExternalLink,
   Loader2,
+  FileText,
+  CheckCircle2,
 } from "lucide-react";
-import { QuestionItem, QuestionType } from "@/lib/api";
+import { api, QuestionItem, QuestionType } from "@/lib/api";
 import { createDefaultQuestion } from "@/components/builder/questionTypes";
 
 export type FormElementsTab = "elements" | "import" | "ai";
@@ -450,6 +452,14 @@ function FormElementsModalInner({
   const [tab, setTab] = useState<FormElementsTab>(initialTab);
   const [search, setSearch] = useState("");
   const [importText, setImportText] = useState("");
+  const [importedFromFile, setImportedFromFile] = useState<{
+    fileName: string;
+    questions: QuestionItem[];
+    sourceText: string;
+  } | null>(null);
+  const [fileImporting, setFileImporting] = useState(false);
+  const [fileImportError, setFileImportError] = useState<string | null>(null);
+  const [dragOverImport, setDragOverImport] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingLabel, setPendingLabel] = useState<string | null>(null);
@@ -494,9 +504,41 @@ function FormElementsModalInner({
   if (!open) return null;
 
   const handleImportSubmit = async () => {
+    if (
+      importedFromFile &&
+      importText.trim() === importedFromFile.sourceText.trim() &&
+      importedFromFile.questions.length > 0
+    ) {
+      if (busy) return;
+      await onImportQuestions(importedFromFile.questions);
+      return;
+    }
     const parsed = parseImportedQuestionsText(importText);
     if (parsed.length === 0 || busy) return;
     await onImportQuestions(parsed);
+  };
+
+  const handleFileUploadImport = async (file: File | undefined) => {
+    if (!file) return;
+    setFileImporting(true);
+    setFileImportError(null);
+    try {
+      const res = await api.importQuestionsFromFile(file);
+      setImportText(res.extractedText);
+      setImportedFromFile({
+        fileName: res.fileName,
+        questions: res.questions,
+        sourceText: res.extractedText,
+      });
+      setNotice(`Extracted ${res.questions.length} questions from ${res.fileName}`);
+      window.setTimeout(() => setNotice(null), 3200);
+    } catch (err) {
+      setFileImportError(
+        err instanceof Error ? err.message : "Failed to extract questions from file"
+      );
+    } finally {
+      setFileImporting(false);
+    }
   };
 
   const handleAiSubmit = async (e?: React.FormEvent) => {
@@ -770,15 +812,88 @@ function FormElementsModalInner({
                   Form questions
                 </p>
                 <p className="mt-1 text-[13px] font-medium text-[#29252B]">
-                  Copy and paste or type in your questions, and press enter after
-                  each one.
+                  Upload a file (CSV, PDF, DOC, DOCX, TXT, JSON) or paste your questions below.
                 </p>
+
+                {/* File Upload Dropzone for Auto-Extraction */}
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverImport(true);
+                  }}
+                  onDragLeave={() => setDragOverImport(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverImport(false);
+                    void handleFileUploadImport(e.dataTransfer.files?.[0]);
+                  }}
+                  className={`mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-[10px] border-2 border-dashed px-4 py-3 transition-all ${
+                    dragOverImport
+                      ? "border-[#7C3AED] bg-[#F5EEFD]"
+                      : "border-[#DDD6FE] bg-[#FAF8FF] hover:border-[#8F43EE] hover:bg-[#F5EEFD]/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EDE9FE] text-[#6D28D9]">
+                      {fileImporting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Upload className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[12.5px] font-semibold text-[#29252B]">
+                        {fileImporting
+                          ? "Extracting questions from file..."
+                          : importedFromFile
+                          ? `${importedFromFile.fileName} · ${importedFromFile.questions.length} questions detected`
+                          : "Upload CSV, PDF, DOC, DOCX, TXT, or JSON to auto-create form"}
+                      </p>
+                      <p className="text-[11px] text-[#66636A]">
+                        Automatically detects question types, options &amp; required fields (max 5 MB)
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-[7px] border border-[#D8B4FE] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#6D28D9]">
+                    Browse file
+                  </span>
+                  <input
+                    type="file"
+                    accept=".csv,.pdf,.doc,.docx,.txt,.md,.json,text/csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/json"
+                    disabled={fileImporting}
+                    className="sr-only"
+                    onChange={(e) => {
+                      void handleFileUploadImport(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+
+                {fileImportError && (
+                  <p className="mt-2 rounded-[7px] bg-rose-50 px-3 py-1.5 text-[12px] text-rose-700 border border-rose-200">
+                    {fileImportError}
+                  </p>
+                )}
+
+                {importedFromFile && (
+                  <div className="mt-2 flex items-center justify-between rounded-[7px] bg-[#EFF8F7] border border-[#C6E3DF] px-3 py-1.5 text-[12px] text-[#1F7A70]">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Extracted {importedFromFile.questions.length} structured questions from{" "}
+                      <strong className="font-semibold">{importedFromFile.fileName}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px]">
+                      <FileText className="h-3 w-3" /> Ready to import
+                    </span>
+                  </div>
+                )}
+
                 <textarea
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
                   placeholder={"What is your full name?\nWhere should we email your receipt?\nHow would you rate our onboarding from 1 to 5?"}
                   aria-label="Form questions to import"
-                  className="mt-3 h-[296px] w-full resize-none rounded-[8px] border border-[#E5E5E5] bg-white p-3.5 text-[13px] leading-[1.6] text-[#29252B] placeholder:text-[#A19FA6] focus:border-[#D4D4D8] focus:outline-none"
+                  className="mt-3 h-[210px] w-full resize-none rounded-[8px] border border-[#E5E5E5] bg-white p-3.5 text-[13px] leading-[1.6] text-[#29252B] placeholder:text-[#A19FA6] focus:border-[#D4D4D8] focus:outline-none"
                   autoFocus
                 />
               </div>

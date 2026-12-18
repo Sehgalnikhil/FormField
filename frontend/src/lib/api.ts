@@ -271,6 +271,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ prompt }),
     }),
+  importQuestionsFromFile: async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${API_BASE}/api/forms/import-file`, {
+      method: "POST",
+      body: fd,
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(body || `Import failed with status ${res.status}`);
+    }
+    return res.json() as Promise<{
+      fileName: string;
+      title: string;
+      extractedText: string;
+      questions: QuestionItem[];
+    }>;
+  },
   updateForm: (
     id: string,
     data: Partial<

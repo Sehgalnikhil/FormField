@@ -1,6 +1,12 @@
+from __future__ import annotations
+
+import csv
+import io
 import json
 import re
 import uuid
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -127,6 +133,202 @@ def ai_builder_copilot(payload: AICopilotRequest):
     if not cmd:
         raise HTTPException(status_code=400, detail="Command cannot be empty")
     return copilot_edit_form(cmd, payload.questions, payload.theme)
+
+
+def _infer_question_from_line(raw_line: str, idx: int, explicit_type: str = "", explicit_opts: list[str] | None = None, explicit_req: bool | None = None) -> dict:
+    clean = re.sub(r"^\s*(?:Q?\d+[\.\)\:\-]\s*|[-*•]\s*)", "", raw_line).strip()
+    required = explicit_req if explicit_req is not None else ("*" in clean or "(required)" in clean.lower())
+    clean = re.sub(r"\s*\(required\)\s*", " ", clean, flags=re.IGNORECASE).replace("*", "").strip()
+
+    options = list(explicit_opts or [])
+    if not options:
+        opt_match = re.search(r"\(([^)]{3,120})\)\s*$", clean)
+        if opt_match and ("," in opt_match.group(1) or "/" in opt_match.group(1)):
+            sep = "/" if "/" in opt_match.group(1) and "," not in opt_match.group(1) else ","
+            options = [o.strip() for o in opt_match.group(1).split(sep) if o.strip()]
+            clean = clean[: opt_match.start()].strip()
+
+    lower = clean.lower()
+    allowed = {"short_text", "long_text", "multiple_choice", "email", "number", "rating", "yes_no", "date"}
+    if explicit_type in allowed:
+        qtype = explicit_type
+    elif options:
+        qtype = "multiple_choice"
+    elif "email" in lower:
+        qtype = "email"
+    elif any(k in lower for k in ("rate", "rating", "1 to 5", "1-5", "scale", "nps", "satisfied")):
+        qtype = "rating"
+    elif any(k in lower for k in ("yes/no", "yes or no", "do you agree", "are you", "have you", "would you like")):
+        qtype = "yes_no"
+        options = ["Yes", "No"]
+    elif any(k in lower for k in ("how many", "age", "budget", "number", "salary", "years of experience")):
+        qtype = "number"
+    elif any(k in lower for k in ("date", "birthday", "when did", "start date")):
+        qtype = "date"
+    elif any(k in lower for k in ("describe", "explain", "feedback", "comments", "why", "elaborate", "tell us about")):
+        qtype = "long_text"
+    elif any(k in lower for k in ("which", "select", "choose", "preferred", "role", "department")):
+        qtype = "multiple_choice"
+        options = ["Option A", "Option B", "Option C"]
+    else:
+        qtype = "short_text"
+
+    return {
+        "id": f"q-{uuid.uuid4().hex[:8]}",
+        "type": qtype,
+        "title": clean or f"Question {idx + 1}",
+        "description": "",
+        "required": required,
+        "options": options,
+        "multipleSelection": False,
+        "randomize": False,
+        "otherOption": False,
+        "noneOption": False,
+        "verticalAlignment": True,
+        "mediaUrl": "",
+        "scaleMin": 1 if qtype == "rating" else None,
+        "scaleMax": 5 if qtype == "rating" else None,
+    }
+
+
+def _extract_text_from_uploaded_file(filename: str, content: bytes) -> tuple[str, list[dict]]:
+    ext = Path(filename).suffix.lower()
+
+    if ext == ".json":
+        try:
+            parsed = json.loads(content.decode("utf-8", errors="replace"))
+            items = parsed.get("questions", parsed) if isinstance(parsed, dict) else parsed
+            if isinstance(items, list):
+                qs = []
+                lines = []
+                for idx, item in enumerate(items[:40]):
+                    if isinstance(item, str) and item.strip():
+                        lines.append(item.strip())
+                        qs.append(_infer_question_from_line(item.strip(), idx))
+                    elif isinstance(item, dict) and str(item.get("title") or item.get("question") or "").strip():
+                        t = str(item.get("title") or item.get("question")).strip()
+                        lines.append(t)
+                        opts = item.get("options") if isinstance(item.get("options"), list) else []
+                        qs.append(
+                            _infer_question_from_line(
+                                t,
+                                idx,
+                                explicit_type=str(item.get("type") or ""),
+                                explicit_opts=[str(o) for o in opts],
+                                explicit_req=bool(item.get("required")) if "required" in item else None,
+                            )
+                        )
+                return "\n".join(lines), qs
+        except Exception:
+            pass
+
+    if ext == ".csv":
+        text = content.decode("utf-8-sig", errors="replace")
+        reader = csv.reader(io.StringIO(text))
+        rows = [r for r in reader if any(c.strip() for c in r)]
+        if rows:
+            header = [c.strip().lower() for c in rows[0]]
+            has_header = any(h in ("question", "title", "prompt", "text") for h in header)
+            data_rows = rows[1:] if has_header else rows
+            q_col = next((i for i, h in enumerate(header) if h in ("question", "title", "prompt", "text")), 0) if has_header else 0
+            type_col = next((i for i, h in enumerate(header) if h == "type"), None) if has_header else None
+            opt_col = next((i for i, h in enumerate(header) if h in ("options", "choices")), None) if has_header else None
+            req_col = next((i for i, h in enumerate(header) if h == "required"), None) if has_header else None
+
+            qs = []
+            lines = []
+            for idx, r in enumerate(data_rows[:40]):
+                if q_col >= len(r) or not r[q_col].strip():
+                    continue
+                q_title = r[q_col].strip()
+                lines.append(q_title)
+                exp_type = r[type_col].strip().lower() if type_col is not None and type_col < len(r) else ""
+                exp_opts = (
+                    [o.strip() for o in re.split(r"[|;,]", r[opt_col]) if o.strip()]
+                    if opt_col is not None and opt_col < len(r) and r[opt_col].strip()
+                    else []
+                )
+                exp_req = (
+                    r[req_col].strip().lower() in ("true", "1", "yes", "required")
+                    if req_col is not None and req_col < len(r) and r[req_col].strip()
+                    else None
+                )
+                qs.append(_infer_question_from_line(q_title, idx, exp_type, exp_opts, exp_req))
+            if qs:
+                return "\n".join(lines), qs
+
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+            paras = []
+            for p in root.findall(".//w:p", ns):
+                texts = [t.text for t in p.findall(".//w:t", ns) if t.text]
+                joined = "".join(texts).strip()
+                if joined:
+                    paras.append(joined)
+            raw_text = "\n".join(paras)
+        except Exception:
+            raw_text = content.decode("utf-8", errors="ignore")
+    elif ext == ".pdf":
+        # Extract literal text strings from PDF content streams without external dependencies
+        latin = content.decode("latin-1", errors="ignore")
+        chunks = re.findall(r"\(([^()\\]{3,200})\)", latin)
+        cleaned = []
+        for c in chunks:
+            s = re.sub(r"[^\x20-\x7E]", " ", c).strip()
+            if len(s) >= 4 and any(ch.isalpha() for ch in s):
+                cleaned.append(s)
+        raw_text = "\n".join(cleaned)
+    elif ext == ".doc":
+        raw_text = "\n".join(re.findall(r"[A-Za-z0-9][A-Za-z0-9 ,.;:?!'\"()\-/@]{4,}", content.decode("latin-1", errors="ignore")))
+    else:
+        raw_text = content.decode("utf-8-sig", errors="replace")
+
+    lines = []
+    for line in raw_text.splitlines():
+        s = line.strip()
+        if len(s) >= 3 and any(ch.isalpha() for ch in s):
+            lines.append(s)
+    lines = lines[:40]
+    qs = [_infer_question_from_line(line, idx) for idx, line in enumerate(lines)]
+    return "\n".join(lines), qs
+
+
+@router.post("/api/forms/import-file")
+async def import_questions_from_file(file: UploadFile = File(...)):
+    orig_name = Path(file.filename or "questions.txt").name
+    ext = Path(orig_name).suffix.lower()
+    allowed = {".txt", ".md", ".csv", ".json", ".pdf", ".doc", ".docx"}
+    if ext not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file format '{ext or 'unknown'}'. Upload CSV, PDF, DOC, DOCX, TXT, MD, or JSON.",
+        )
+
+    size_limit = 5 * 1024 * 1024
+    content = await file.read(size_limit + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(content) > size_limit:
+        raise HTTPException(status_code=413, detail="File exceeds 5 MB limit")
+
+    extracted_text, questions = _extract_text_from_uploaded_file(orig_name, content)
+    if not questions:
+        raise HTTPException(
+            status_code=422,
+            detail="Could not extract readable questions from this file. Try a text-based PDF, DOCX, CSV, or TXT file.",
+        )
+
+    stem = Path(orig_name).stem.replace("_", " ").replace("-", " ").strip()
+    return {
+        "fileName": orig_name,
+        "title": stem.title() if stem else "Imported Form",
+        "extractedText": extracted_text,
+        "questions": questions,
+    }
 
 
 @router.post("/api/media/upload")
