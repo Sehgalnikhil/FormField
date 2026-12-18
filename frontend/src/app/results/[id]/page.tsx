@@ -11,15 +11,23 @@ import {
   Loader2,
   Pencil,
   Search,
-  X,
   ChevronLeft,
   ChevronRight,
+  BarChart3,
+  ListChecks,
+  Table2,
+  UserCheck,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import { api, FormAnalytics, FormRecord, FormResponseRecord } from "@/lib/api";
 import { ThemeModeToggle } from "@/components/ThemeModeToggle";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
+
+type ResultsSubTab = "performance" | "summary" | "responses" | "individual";
 
 function ResultsContent() {
   const params = useParams<{ id: string }>();
@@ -31,10 +39,13 @@ function ResultsContent() {
   const [analytics, setAnalytics] = useState<FormAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  const [activeSubTab, setActiveSubTab] = useState<ResultsSubTab>("performance");
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "partial">("all");
   const [dateRange, setDateRange] = useState<"all" | "7d" | "30d">("all");
+  const [includePartialInSummary, setIncludePartialInSummary] = useState(true);
   const [refNowMs, setRefNowMs] = useState(0);
 
   const filteredResponses = useMemo(() => {
@@ -119,10 +130,17 @@ function ResultsContent() {
     q.children && q.children.length > 0 ? q.children : [q]
   );
 
-  const selectedResponse =
-    selectedIdx !== null && filteredResponses[selectedIdx]
-      ? filteredResponses[selectedIdx]
-      : null;
+  const completedCount = responses.filter((r) => !r.isPartial).length;
+  const partialCount = responses.filter((r) => r.isPartial).length;
+  const summaryPool = includePartialInSummary
+    ? responses
+    : responses.filter((r) => !r.isPartial);
+
+  const safeSelectedIdx =
+    filteredResponses.length > 0
+      ? Math.min(selectedIdx, filteredResponses.length - 1)
+      : 0;
+  const selectedResponse = filteredResponses[safeSelectedIdx] ?? null;
 
   const formatDuration = (sec: number) => {
     if (!sec || sec <= 0) return "—";
@@ -132,7 +150,9 @@ function ResultsContent() {
     return `${mins}m ${rem}s`;
   };
 
-  // Extra insights: average rating across rating questions & total answered rate
+  const countAnswered = (r: FormResponseRecord) =>
+    flatQuestions.filter((q) => String(r.answers?.[q.id] || "").trim().length > 0).length;
+
   const ratingQuestions = flatQuestions.filter((q) => q.type === "rating");
   const allRatingNums: number[] = [];
   for (const rq of ratingQuestions) {
@@ -151,11 +171,17 @@ function ResultsContent() {
       ? Math.max(0, 100 - analytics.completionRate)
       : 0;
 
+  const openIndividualResponse = (idx: number) => {
+    setSelectedIdx(idx);
+    setActiveSubTab("individual");
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF9FB] text-[#2A222B]">
+      {/* Top Bar */}
       <header className="bg-[#2A222B] text-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/workspace"
               className="rounded-lg p-1.5 text-white/80 hover:bg-white/10"
@@ -163,9 +189,9 @@ function ResultsContent() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <span className="font-semibold">{form.title} — Results</span>
+            <span className="truncate font-semibold">{form.title} — Results</span>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <ThemeModeToggle />
             <a
               href={`${API_BASE}/api/forms/${form.id}/responses.csv`}
@@ -191,461 +217,683 @@ function ResultsContent() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 sm:px-8 py-10 space-y-8">
-        {/* Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
-            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              Total Responses
-            </p>
-            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
-              {responses.length}
-            </p>
-            <p className="mt-1 text-[12px] text-[#5E5460]">
-              {analytics ? `${analytics.completedCount} completed · ${analytics.partialCount} partial` : "All submissions"}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
-            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              Completion Rate
-            </p>
-            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#1F7A70]">
-              {analytics ? `${analytics.completionRate}%` : responses.length > 0 ? "100%" : "0%"}
-            </p>
-            {analytics && (
-              <p className="mt-1 text-[12px] text-[#5E5460]">
-                {analytics.totalViews} views · {dropOffRate}% drop-off
-              </p>
-            )}
-          </div>
-          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
-            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              Avg. Time to Complete
-            </p>
-            <p className="mt-2 text-[36px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
-              {analytics ? formatDuration(analytics.avgDurationSec) : "—"}
-            </p>
-            <p className="mt-1 text-[12px] text-[#5E5460]">
-              {analytics && analytics.avgDurationSec > 0
-                ? `${analytics.avgDurationSec}s mean session`
-                : "Tracked on live submits"}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
-            <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
-              {avgRating ? "Avg. Rating Score" : "Status"}
-            </p>
-            <p className="mt-2 text-[34px] font-bold tracking-[-0.03em] capitalize text-[#6D28D9]">
-              {avgRating ? `${avgRating} / 5 ★` : form.status}
-            </p>
-            <p className="mt-1 text-[12px] text-[#5E5460]">
-              {avgRating ? `${allRatingNums.length} rating responses · ${form.status}` : `${flatQuestions.length} questions`}
-            </p>
-          </div>
-        </div>
-
-        {/* Question Drop-Off Funnel */}
-        {flatQuestions.length > 0 && (
-          <section className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#2A222B]">
-                  Question Drop-Off Funnel
-                </h2>
-                <p className="text-[12.5px] text-[#5E5460]">
-                  Step-by-step retention from first question view through final submission
-                </p>
-              </div>
-              <span className="rounded-full bg-[#F3EEFF] px-3 py-1 text-[11.5px] font-semibold text-[#6D28D9]">
-                {analytics?.totalViews || responses.length} total sessions
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {(() => {
-                const topBaseline = Math.max(
-                  1,
-                  analytics?.totalViews || 0,
-                  ...flatQuestions.map((q) => analytics?.viewsByQuestion?.[q.id] ?? 0),
-                  responses.length
-                );
-                return flatQuestions.map((q, idx) => {
-                  const views =
-                    analytics?.viewsByQuestion?.[q.id] ??
-                    responses.filter((r) => Boolean(r.answers[q.id])).length;
-                  const pct = Math.min(100, Math.round((views / topBaseline) * 100));
-                  return (
-                    <div key={q.id} className="space-y-1">
-                      <div className="flex items-center justify-between gap-3 text-[12.5px]">
-                        <span className="truncate font-medium text-[#2A222B]">
-                          <span className="mr-2 inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F3EEFF] px-1 text-[11px] font-semibold text-[#6D28D9]">
-                            {idx + 1}
-                          </span>
-                          {q.title || "Untitled question"}
-                        </span>
-                        <span className="shrink-0 tabular-nums font-semibold text-[#5E5460]">
-                          {views} views ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#FAF9FB]">
-                        <motion.div
-                          initial={reducedMotion ? false : { scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{ duration: 0.4, delay: idx * 0.04 }}
-                          className="h-full origin-left rounded-full bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          </section>
-        )}
-
-        {/* Question Breakdown */}
-        <section className="space-y-4">
-          <h2 className="text-[22px] font-bold tracking-[-0.02em]">Question Summary &amp; Insights</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {flatQuestions.map((q, idx) => {
-              const counts: Record<string, number> = {};
-              let answeredCount = 0;
-              for (const r of responses) {
-                const ans = r.answers[q.id];
-                if (ans) {
-                  counts[ans] = (counts[ans] || 0) + 1;
-                  answeredCount += 1;
-                }
-              }
-              const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-              const qNums =
-                q.type === "rating" || q.type === "number"
-                  ? responses
-                      .map((r) => Number(r.answers[q.id]))
-                      .filter((n) => !Number.isNaN(n))
-                  : [];
-              const qAvg =
-                qNums.length > 0
-                  ? (qNums.reduce((a, b) => a + b, 0) / qNums.length).toFixed(1)
-                  : null;
-              const responseRate = responses.length
-                ? Math.round((answeredCount / responses.length) * 100)
-                : 0;
-
-              return (
-                <div
-                  key={q.id}
-                  className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.02)]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
-                      Question {idx + 1} · {q.variant || q.type.replace("_", " ")}
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      {qAvg && (
-                        <span className="rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
-                          Avg {qAvg}{q.type === "rating" ? " ★" : ""}
-                        </span>
-                      )}
-                      <span className="rounded-full bg-[#FAF9FB] border border-[#EAEAEF] px-2.5 py-0.5 text-[11px] font-medium text-[#5E5460]">
-                        {answeredCount}/{responses.length} ({responseRate}%)
-                        {analytics?.viewsByQuestion?.[q.id] !== undefined
-                          ? ` · ${analytics.viewsByQuestion[q.id]} views`
-                          : ""}
-                      </span>
-                    </div>
-                  </div>
-                  <h3 className="mt-1 text-[17px] font-semibold">{q.title}</h3>
-                  {entries.length === 0 ? (
-                    <p className="mt-3 text-[13px] text-[#5E5460]">
-                      No answers yet.
-                    </p>
-                  ) : (
-                    <div className="mt-4 space-y-2.5">
-                      {entries.map(([val, cnt]) => {
-                        const pct = responses.length
-                          ? Math.round((cnt / responses.length) * 100)
-                          : 0;
-                        return (
-                          <div key={val}>
-                            <div className="flex justify-between text-[13px] mb-1">
-                              <span className="truncate font-medium">{val}</span>
-                              <span className="text-[#5E5460]">
-                                {cnt} ({pct}%)
-                              </span>
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-[#FAF9FB] overflow-hidden">
-                              <motion.div
-                                initial={reducedMotion ? false : { scaleX: 0 }}
-                                animate={{ scaleX: 1 }}
-                                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                                className="h-full rounded-full bg-[#8F43EE] origin-left"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Raw Submissions Table with Search & Filters */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#2A222B]">
-                Individual Submissions
-              </h2>
-              <p className="text-[12.5px] text-[#5E5460]">
-                Showing {filteredResponses.length} of {responses.length} submissions
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5E5460]" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setSelectedIdx(null);
-                  }}
-                  placeholder="Search answers..."
-                  aria-label="Search submissions"
-                  className="h-[34px] w-48 sm:w-56 rounded-[9px] border border-[#EAEAEF] bg-white pl-8 pr-3 text-[12.5px] text-[#2A222B] placeholder:text-[#8E8A94] focus:border-[#6D28D9] focus:outline-none"
-                />
-              </div>
-
-              <div className="inline-flex h-[34px] items-center rounded-[9px] border border-[#EAEAEF] bg-white p-0.5 text-[12px]">
-                {(
-                  [
-                    { id: "all", label: "All" },
-                    { id: "completed", label: "Completed" },
-                    { id: "partial", label: "Partial" },
-                  ] as const
-                ).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => {
-                      setStatusFilter(st.id);
-                      setSelectedIdx(null);
-                    }}
-                    className={`h-full rounded-[7px] px-2.5 font-medium transition-colors ${
-                      statusFilter === st.id
-                        ? "bg-[#F3EEFF] font-semibold text-[#6D28D9]"
-                        : "text-[#5E5460] hover:text-[#2A222B]"
+      {/* Typeform-Style Sub-Tabs Navigation */}
+      <nav className="border-b border-[#EAEAEF] bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-1 sm:gap-2 overflow-x-auto px-5 sm:px-8">
+          {(
+            [
+              { id: "performance", label: "Form performance", icon: BarChart3 },
+              { id: "summary", label: "Response summary", icon: ListChecks },
+              {
+                id: "responses",
+                label: "Responses",
+                count: responses.length,
+                icon: Table2,
+              },
+              {
+                id: "individual",
+                label: "Individual responses",
+                count: filteredResponses.length,
+                icon: UserCheck,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSubTab(tab.id)}
+                className={`relative flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-[13.5px] transition-colors ${
+                  isActive
+                    ? "border-[#2A222B] font-semibold text-[#2A222B]"
+                    : "border-transparent font-medium text-[#5E5460] hover:text-[#2A222B]"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+                {"count" in tab && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      isActive
+                        ? "bg-[#F3EEFF] text-[#6D28D9]"
+                        : "bg-[#F3F2F6] text-[#5E5460]"
                     }`}
                   >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={dateRange}
-                onChange={(e) => {
-                  setDateRange(e.target.value as "all" | "7d" | "30d");
-                  setSelectedIdx(null);
-                }}
-                aria-label="Filter by date range"
-                className="h-[34px] rounded-[9px] border border-[#EAEAEF] bg-white px-2.5 text-[12px] font-medium text-[#2A222B] focus:border-[#6D28D9] focus:outline-none"
-              >
-                <option value="all">All time</option>
-                <option value="7d">Last 7 days</option>
-                <option value="30d">Last 30 days</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-[#EAEAEF] bg-white shadow-[0_2px_10px_rgba(25,25,25,0.02)]">
-            <table className="w-full text-left text-[13px]">
-              <thead className="border-b border-[#EAEAEF] bg-[#FAF9FB] text-[#5E5460]">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Submitted</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  {responses.some((r) => r.answers.__score !== undefined) && (
-                    <th className="px-4 py-3 font-semibold">Score</th>
-                  )}
-                  {flatQuestions.map((q) => (
-                    <th key={q.id} className="px-4 py-3 font-semibold">
-                      {q.title}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EAEAEF]">
-                {filteredResponses.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={flatQuestions.length + 3}
-                      className="px-4 py-8 text-center text-[13px] text-[#5E5460]"
-                    >
-                      No submissions match your current filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredResponses.map((r, rIdx) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => setSelectedIdx(rIdx)}
-                    className="cursor-pointer hover:bg-[#FAF9FB] transition-colors"
-                  >
-                    <td className="px-4 py-3 whitespace-nowrap text-[#5E5460]">
-                      {new Date(r.submittedAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {r.isPartial ? (
-                        <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
-                          Partial
-                        </span>
-                      ) : (
-                        <span className="rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1F7A70]">
-                          Completed
-                        </span>
-                      )}
-                    </td>
-                    {responses.some((item) => item.answers.__score !== undefined) && (
-                      <td className="px-4 py-3 font-semibold text-[#8F43EE]">
-                        {r.answers.__score ?? "—"}
-                      </td>
-                    )}
-                    {flatQuestions.map((q) => {
-                      const raw = r.answers[q.id] || "";
-                      const hasUpload = raw.includes("|/api/uploads/");
-                      const [label, uploadPath] = hasUpload ? raw.split("|") : [raw, ""];
-                      return (
-                        <td key={q.id} className="px-4 py-3">
-                          {hasUpload ? (
-                            <a
-                              href={`${API_BASE}${uploadPath}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[#8F43EE] underline hover:opacity-80"
-                            >
-                              {label}
-                            </a>
-                          ) : (
-                            raw || "—"
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))
+                    {tab.count}
+                  </span>
                 )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </main>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-      {/* Individual Response Full Detail Modal */}
-      {selectedResponse && selectedIdx !== null && (
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.16 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A222B]/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Individual response details"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedIdx(null);
-          }}
-        >
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="flex w-full max-w-xl max-h-[86vh] flex-col overflow-hidden rounded-2xl border border-[#EAEAEF] bg-white text-[#2A222B] shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-[#EAEAEF] px-6 py-4">
+      <main className="mx-auto max-w-6xl px-5 sm:px-8 py-8 space-y-7">
+        {/* TAB 1: FORM PERFORMANCE */}
+        {activeSubTab === "performance" && (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
-                  Response {selectedIdx + 1} of {filteredResponses.length}
-                </p>
-                <p className="mt-0.5 text-[13px] text-[#5E5460]">
-                  {new Date(selectedResponse.submittedAt).toLocaleString()}
-                  {selectedResponse.answers.__score !== undefined &&
-                    ` · Score: ${selectedResponse.answers.__score}`}
+                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#2A222B]">
+                  Form performance
+                </h1>
+                <p className="text-[13px] text-[#5E5460]">
+                  Key metrics showing views, starts, completed vs. half-filled submissions, and drop-off.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              {partialCount > 0 && (
                 <button
                   type="button"
-                  disabled={selectedIdx <= 0}
-                  onClick={() => setSelectedIdx((i) => (i !== null && i > 0 ? i - 1 : i))}
-                  aria-label="Previous response"
-                  className="rounded-lg border border-black/10 p-1.5 disabled:opacity-35 hover:bg-[#FAF9FB]"
+                  onClick={() => {
+                    setStatusFilter("partial");
+                    setActiveSubTab("responses");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-[12px] font-semibold text-[#B45309] hover:opacity-90"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <AlertCircle className="h-3.5 w-3.5" />
+                  {partialCount} half-filled {partialCount === 1 ? "response" : "responses"} captured
                 </button>
-                <button
-                  type="button"
-                  disabled={selectedIdx >= filteredResponses.length - 1}
-                  onClick={() =>
-                    setSelectedIdx((i) =>
-                      i !== null && i < filteredResponses.length - 1 ? i + 1 : i
-                    )
-                  }
-                  aria-label="Next response"
-                  className="rounded-lg border border-black/10 p-1.5 disabled:opacity-35 hover:bg-[#FAF9FB]"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedIdx(null)}
-                  aria-label="Close response details"
-                  className="rounded-lg p-1.5 text-[#5E5460] hover:bg-[#FAF9FB]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+              )}
+            </div>
+
+            {/* At a Glance Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+                  Views
+                </p>
+                <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
+                  {analytics?.totalViews ?? responses.length}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">Unique form loads</p>
+              </div>
+
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+                  Starts (incl. partial)
+                </p>
+                <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
+                  {responses.length}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">
+                  {completedCount} full · {partialCount} half-filled
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+                  Submissions
+                </p>
+                <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#2A222B]">
+                  {completedCount}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">Completed forms</p>
+              </div>
+
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+                  Completion Rate
+                </p>
+                <p className="mt-2 text-[32px] font-bold tracking-[-0.03em] tabular-nums text-[#1F7A70]">
+                  {analytics ? `${analytics.completionRate}%` : completedCount > 0 ? "100%" : "0%"}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">
+                  {dropOffRate}% drop-off
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-5 shadow-[0_2px_10px_rgba(25,25,25,0.03)]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[#5E5460]">
+                  {avgRating ? "Avg. Time / Rating" : "Time to Complete"}
+                </p>
+                <p className="mt-2 text-[30px] font-bold tracking-[-0.03em] tabular-nums text-[#6D28D9]">
+                  {analytics ? formatDuration(analytics.avgDurationSec) : "—"}
+                </p>
+                <p className="mt-1 text-[11.5px] text-[#5E5460]">
+                  {avgRating ? `Avg rating: ${avgRating} / 5 ★` : "Tracked on live submits"}
+                </p>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            {/* Question Drop-Off Funnel */}
+            {flatQuestions.length > 0 && (
+              <section className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.03)] space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#2A222B]">
+                      Question Drop-Off Funnel
+                    </h2>
+                    <p className="text-[12.5px] text-[#5E5460]">
+                      Step-by-step retention from first question view through final submission
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[#F3EEFF] px-3 py-1 text-[11.5px] font-semibold text-[#6D28D9]">
+                    {analytics?.totalViews || responses.length} total sessions
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {(() => {
+                    const topBaseline = Math.max(
+                      1,
+                      analytics?.totalViews || 0,
+                      ...flatQuestions.map((q) => analytics?.viewsByQuestion?.[q.id] ?? 0),
+                      responses.length
+                    );
+                    return flatQuestions.map((q, idx) => {
+                      const views =
+                        analytics?.viewsByQuestion?.[q.id] ??
+                        responses.filter((r) => Boolean(r.answers[q.id])).length;
+                      const pct = Math.min(100, Math.round((views / topBaseline) * 100));
+                      return (
+                        <div key={q.id} className="space-y-1">
+                          <div className="flex items-center justify-between gap-3 text-[12.5px]">
+                            <span className="truncate font-medium text-[#2A222B]">
+                              <span className="mr-2 inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F3EEFF] px-1 text-[11px] font-semibold text-[#6D28D9]">
+                                {idx + 1}
+                              </span>
+                              {q.title || "Untitled question"}
+                            </span>
+                            <span className="shrink-0 tabular-nums font-semibold text-[#5E5460]">
+                              {views} views ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#FAF9FB]">
+                            <motion.div
+                              initial={reducedMotion ? false : { scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              transition={{ duration: 0.4, delay: idx * 0.04 }}
+                              className="h-full origin-left rounded-full bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+
+        {/* TAB 2: RESPONSE SUMMARY */}
+        {activeSubTab === "summary" && (
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#2A222B]">
+                  Response summary
+                </h1>
+                <p className="text-[13px] text-[#5E5460]">
+                  Aggregated answers across {summaryPool.length}{" "}
+                  {includePartialInSummary ? "total (completed + half-filled)" : "completed"} responses.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#EAEAEF] bg-white px-3.5 py-2 text-[12.5px] font-medium text-[#2A222B]">
+                <input
+                  type="checkbox"
+                  checked={includePartialInSummary}
+                  onChange={(e) => setIncludePartialInSummary(e.target.checked)}
+                />
+                Include half-filled responses ({partialCount})
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {flatQuestions.map((q, idx) => {
-                const raw = selectedResponse.answers[q.id] || "";
-                const hasUpload = raw.includes("|/api/uploads/");
-                const [label, uploadPath] = hasUpload ? raw.split("|") : [raw, ""];
+                const counts: Record<string, number> = {};
+                let answeredCount = 0;
+                for (const r of summaryPool) {
+                  const ans = r.answers[q.id];
+                  if (ans) {
+                    counts[ans] = (counts[ans] || 0) + 1;
+                    answeredCount += 1;
+                  }
+                }
+                const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+                const qNums =
+                  q.type === "rating" || q.type === "number"
+                    ? summaryPool
+                        .map((r) => Number(r.answers[q.id]))
+                        .filter((n) => !Number.isNaN(n))
+                    : [];
+                const qAvg =
+                  qNums.length > 0
+                    ? (qNums.reduce((a, b) => a + b, 0) / qNums.length).toFixed(1)
+                    : null;
+                const responseRate = summaryPool.length
+                  ? Math.round((answeredCount / summaryPool.length) * 100)
+                  : 0;
+
                 return (
                   <div
                     key={q.id}
-                    className="rounded-xl border border-black/8 bg-[#FAF9FB] p-4"
+                    className="rounded-2xl border border-[#EAEAEF] bg-white p-6 shadow-[0_2px_10px_rgba(25,25,25,0.02)]"
                   >
-                    <p className="text-[11.5px] font-medium text-[#5E5460]">
-                      {idx + 1}. {q.title || "Untitled question"}
-                    </p>
-                    <div className="mt-1.5 text-[14.5px] font-medium text-[#2A222B]">
-                      {hasUpload ? (
-                        <a
-                          href={`${API_BASE}${uploadPath}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[#8F43EE] underline"
-                        >
-                          {label}
-                        </a>
-                      ) : (
-                        raw || <span className="opacity-45">No answer</span>
-                      )}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+                        Question {idx + 1} · {q.variant || q.type.replace("_", " ")}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {qAvg && (
+                          <span className="rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11px] font-semibold text-[#6D28D9]">
+                            Avg {qAvg}
+                            {q.type === "rating" ? " ★" : ""}
+                          </span>
+                        )}
+                        <span className="rounded-full bg-[#FAF9FB] border border-[#EAEAEF] px-2.5 py-0.5 text-[11px] font-medium text-[#5E5460]">
+                          {answeredCount}/{summaryPool.length} ({responseRate}%)
+                        </span>
+                      </div>
                     </div>
+                    <h3 className="mt-1 text-[17px] font-semibold">{q.title || "Untitled question"}</h3>
+                    {entries.length === 0 ? (
+                      <p className="mt-3 text-[13px] text-[#5E5460]">No answers yet.</p>
+                    ) : (
+                      <div className="mt-4 space-y-2.5">
+                        {entries.map(([val, cnt]) => {
+                          const pct = summaryPool.length
+                            ? Math.round((cnt / summaryPool.length) * 100)
+                            : 0;
+                          return (
+                            <div key={val}>
+                              <div className="flex justify-between text-[13px] mb-1">
+                                <span className="truncate font-medium">{val}</span>
+                                <span className="text-[#5E5460]">
+                                  {cnt} ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2 w-full rounded-full bg-[#FAF9FB] overflow-hidden">
+                                <motion.div
+                                  initial={reducedMotion ? false : { scaleX: 0 }}
+                                  animate={{ scaleX: 1 }}
+                                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                                  className="h-full rounded-full bg-[#8F43EE] origin-left"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </motion.div>
-        </motion.div>
-      )}
+          </section>
+        )}
+
+        {/* TAB 3: RESPONSES TABLE (INCLUDES HALF-FILLED & COMPLETED) */}
+        {activeSubTab === "responses" && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#2A222B]">
+                  Responses
+                </h1>
+                <p className="text-[13px] text-[#5E5460]">
+                  Showing {filteredResponses.length} of {responses.length} submissions (click any row to inspect full Q&amp;A).
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5E5460]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setSelectedIdx(0);
+                    }}
+                    placeholder="Search answers..."
+                    aria-label="Search submissions"
+                    className="h-[34px] w-48 sm:w-56 rounded-[9px] border border-[#EAEAEF] bg-white pl-8 pr-3 text-[12.5px] text-[#2A222B] placeholder:text-[#8E8A94] focus:border-[#6D28D9] focus:outline-none"
+                  />
+                </div>
+
+                <div className="inline-flex h-[34px] items-center rounded-[9px] border border-[#EAEAEF] bg-white p-0.5 text-[12px]">
+                  {(
+                    [
+                      { id: "all", label: `All (${responses.length})` },
+                      { id: "completed", label: `Completed (${completedCount})` },
+                      { id: "partial", label: `Half-filled (${partialCount})` },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(st.id);
+                        setSelectedIdx(0);
+                      }}
+                      className={`h-full rounded-[7px] px-2.5 font-medium transition-colors ${
+                        statusFilter === st.id
+                          ? "bg-[#F3EEFF] font-semibold text-[#6D28D9]"
+                          : "text-[#5E5460] hover:text-[#2A222B]"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  value={dateRange}
+                  onChange={(e) => {
+                    setDateRange(e.target.value as "all" | "7d" | "30d");
+                    setSelectedIdx(0);
+                  }}
+                  aria-label="Filter by date range"
+                  className="h-[34px] rounded-[9px] border border-[#EAEAEF] bg-white px-2.5 text-[12px] font-medium text-[#2A222B] focus:border-[#6D28D9] focus:outline-none"
+                >
+                  <option value="all">All time</option>
+                  <option value="7d">Last 7 days</option>
+                  <option value="30d">Last 30 days</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-[#EAEAEF] bg-white shadow-[0_2px_10px_rgba(25,25,25,0.02)]">
+              <table className="w-full text-left text-[13px]">
+                <thead className="border-b border-[#EAEAEF] bg-[#FAF9FB] text-[#5E5460]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Submitted / Saved</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Progress</th>
+                    {responses.some((r) => r.answers.__score !== undefined) && (
+                      <th className="px-4 py-3 font-semibold">Score</th>
+                    )}
+                    {flatQuestions.map((q) => (
+                      <th key={q.id} className="px-4 py-3 font-semibold">
+                        {q.title || "Untitled"}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EAEAEF]">
+                  {filteredResponses.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={flatQuestions.length + 4}
+                        className="px-4 py-8 text-center text-[13px] text-[#5E5460]"
+                      >
+                        No submissions match your current filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredResponses.map((r, rIdx) => {
+                      const ansCount = countAnswered(r);
+                      return (
+                        <tr
+                          key={r.id}
+                          onClick={() => openIndividualResponse(rIdx)}
+                          className="cursor-pointer hover:bg-[#FAF9FB] transition-colors"
+                        >
+                          <td className="px-4 py-3 whitespace-nowrap text-[#5E5460]">
+                            {new Date(r.submittedAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {r.isPartial ? (
+                              <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
+                                Half-filled
+                              </span>
+                            ) : (
+                              <span className="rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1F7A70]">
+                                Completed
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-[12px] font-medium tabular-nums text-[#5E5460]">
+                            {ansCount}/{flatQuestions.length}
+                          </td>
+                          {responses.some((item) => item.answers.__score !== undefined) && (
+                            <td className="px-4 py-3 font-semibold text-[#8F43EE]">
+                              {r.answers.__score ?? "—"}
+                            </td>
+                          )}
+                          {flatQuestions.map((q) => {
+                            const raw = r.answers[q.id] || "";
+                            const hasUpload = raw.includes("|/api/uploads/");
+                            const [label, uploadPath] = hasUpload ? raw.split("|") : [raw, ""];
+                            return (
+                              <td key={q.id} className="px-4 py-3 max-w-[220px] truncate">
+                                {hasUpload ? (
+                                  <a
+                                    href={`${API_BASE}${uploadPath}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="text-[#8F43EE] underline hover:opacity-80"
+                                  >
+                                    {label}
+                                  </a>
+                                ) : (
+                                  raw || <span className="opacity-45">—</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* TAB 4: SPECIAL DEDICATED INDIVIDUAL FULL RESPONSE TAB */}
+        {activeSubTab === "individual" && (
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#2A222B]">
+                  Individual responses
+                </h1>
+                <p className="text-[13px] text-[#5E5460]">
+                  Inspect every question and answer for an individual respondent, including half-filled drop-offs.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex h-[34px] items-center rounded-[9px] border border-[#EAEAEF] bg-white p-0.5 text-[12px]">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "completed", label: "Completed" },
+                      { id: "partial", label: "Half-filled" },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(st.id);
+                        setSelectedIdx(0);
+                      }}
+                      className={`h-full rounded-[7px] px-2.5 font-medium transition-colors ${
+                        statusFilter === st.id
+                          ? "bg-[#F3EEFF] font-semibold text-[#6D28D9]"
+                          : "text-[#5E5460] hover:text-[#2A222B]"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filteredResponses.length === 0 || !selectedResponse ? (
+              <div className="rounded-2xl border border-[#EAEAEF] bg-white p-10 text-center text-[14px] text-[#5E5460]">
+                No individual responses match the selected filter.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left Respondent Selector List */}
+                <aside className="lg:col-span-4 rounded-2xl border border-[#EAEAEF] bg-white overflow-hidden shadow-[0_2px_10px_rgba(25,25,25,0.02)]">
+                  <div className="border-b border-[#EAEAEF] p-3">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5E5460]" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => {
+                          setSearchQuery(e.target.value);
+                          setSelectedIdx(0);
+                        }}
+                        placeholder="Search respondent answers..."
+                        className="h-[34px] w-full rounded-[8px] border border-[#EAEAEF] bg-[#FAF9FB] pl-8 pr-3 text-[12.5px] text-[#2A222B] focus:border-[#6D28D9] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-[560px] overflow-y-auto divide-y divide-[#EAEAEF]">
+                    {filteredResponses.map((r, idx) => {
+                      const active = idx === safeSelectedIdx;
+                      const ansCount = countAnswered(r);
+                      const firstVal =
+                        flatQuestions
+                          .map((q) => r.answers[q.id])
+                          .find((v) => String(v || "").trim().length > 0) || r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setSelectedIdx(idx)}
+                          className={`w-full px-4 py-3 text-left transition-colors ${
+                            active ? "bg-[#F3EEFF]/60" : "hover:bg-[#FAF9FB]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[13px] font-semibold text-[#2A222B]">
+                              #{idx + 1} · {firstVal}
+                            </span>
+                            {r.isPartial ? (
+                              <span className="shrink-0 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-semibold text-[#B45309]">
+                                Half-filled
+                              </span>
+                            ) : (
+                              <span className="shrink-0 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2 py-0.5 text-[10px] font-semibold text-[#1F7A70]">
+                                Completed
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex items-center justify-between text-[11.5px] text-[#5E5460]">
+                            <span>{new Date(r.submittedAt).toLocaleString()}</span>
+                            <span className="tabular-nums">
+                              {ansCount}/{flatQuestions.length} answered
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </aside>
+
+                {/* Right Full Q&A Inspector */}
+                <div className="lg:col-span-8 rounded-2xl border border-[#EAEAEF] bg-white shadow-[0_2px_10px_rgba(25,25,25,0.02)] overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAEAEF] px-6 py-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+                          Response {safeSelectedIdx + 1} of {filteredResponses.length}
+                        </span>
+                        {selectedResponse.isPartial ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
+                            <Clock className="h-3 w-3" /> Half-filled (abandoned)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#C6E3DF] bg-[#EFF8F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1F7A70]">
+                            <CheckCircle2 className="h-3 w-3" /> Completed
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[12.5px] text-[#5E5460]">
+                        {new Date(selectedResponse.submittedAt).toLocaleString()} ·{" "}
+                        {countAnswered(selectedResponse)} of {flatQuestions.length} questions answered
+                        {selectedResponse.answers.__score !== undefined &&
+                          ` · Score: ${selectedResponse.answers.__score}`}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safeSelectedIdx <= 0}
+                        onClick={() => setSelectedIdx((i) => Math.max(0, i - 1))}
+                        aria-label="Previous response"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAEAEF] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-35 hover:bg-[#FAF9FB]"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safeSelectedIdx >= filteredResponses.length - 1}
+                        onClick={() =>
+                          setSelectedIdx((i) =>
+                            Math.min(filteredResponses.length - 1, i + 1)
+                          )
+                        }
+                        aria-label="Next response"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#EAEAEF] px-2.5 py-1.5 text-[12px] font-medium disabled:opacity-35 hover:bg-[#FAF9FB]"
+                      >
+                        Next <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-6 space-y-3.5">
+                    {flatQuestions.map((q, idx) => {
+                      const raw = selectedResponse.answers[q.id] || "";
+                      const hasUpload = raw.includes("|/api/uploads/");
+                      const [label, uploadPath] = hasUpload ? raw.split("|") : [raw, ""];
+                      return (
+                        <div
+                          key={q.id}
+                          className="rounded-xl border border-[#EAEAEF] bg-[#FAF9FB] p-4"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[12px] font-semibold text-[#5E5460]">
+                              Q{idx + 1}. {q.title || "Untitled question"}
+                              {q.required && <span className="ml-1 text-rose-500">*</span>}
+                            </p>
+                            <span className="rounded-md bg-white border border-[#EAEAEF] px-2 py-0.5 text-[10.5px] font-medium uppercase text-[#5E5460]">
+                              {q.variant || q.type.replace("_", " ")}
+                            </span>
+                          </div>
+                          <div className="mt-2 text-[14.5px] font-medium text-[#2A222B]">
+                            {hasUpload ? (
+                              <a
+                                href={`${API_BASE}${uploadPath}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#8F43EE] underline"
+                              >
+                                {label}
+                              </a>
+                            ) : raw ? (
+                              raw
+                            ) : (
+                              <span className="italic font-normal text-[#8E8A94]">
+                                Not answered
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
     </div>
   );
 }

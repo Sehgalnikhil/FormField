@@ -151,6 +151,9 @@ function SignaturePad({
   );
 }
 
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8008";
+
 function PublicFormContent() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
@@ -170,8 +173,19 @@ function PublicFormContent() {
   const [error, setError] = useState<string | null>(null);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
   const autoAdvanceTimer = useRef<number | null>(null);
+  const partialSaveTimer = useRef<number | null>(null);
   const sessionIdRef = useRef<string>("");
   const startedAtRef = useRef<number>(0);
+  const answersRef = useRef<Record<string, string>>({});
+  const submittedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    submittedRef.current = submitted;
+  }, [submitted]);
 
   useEffect(() => {
     if (!sessionIdRef.current) {
@@ -211,6 +225,48 @@ function PublicFormContent() {
       questionId: currentQ.id,
     });
   }, [form, slug, onWelcome, submitted, currentQ]);
+
+  useEffect(() => {
+    if (!form || submitted) return;
+    const hasAnswer = Object.values(answers).some((v) => String(v || "").trim().length > 0);
+    if (!hasAnswer) return;
+
+    if (partialSaveTimer.current) window.clearTimeout(partialSaveTimer.current);
+    partialSaveTimer.current = window.setTimeout(() => {
+      if (!submittedRef.current) {
+        void api.savePartialResponse(form.slug, sessionIdRef.current, answers);
+      }
+    }, 650);
+
+    return () => {
+      if (partialSaveTimer.current) window.clearTimeout(partialSaveTimer.current);
+    };
+  }, [form, answers, submitted]);
+
+  useEffect(() => {
+    if (!form) return;
+    const flushPartialOnExit = () => {
+      if (submittedRef.current) return;
+      const latest = answersRef.current;
+      const hasAnswer = Object.values(latest).some((v) => String(v || "").trim().length > 0);
+      if (!hasAnswer) return;
+      fetch(`${API_BASE}/api/public/forms/${form.slug}/partial`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: sessionIdRef.current, answers: latest }),
+        keepalive: true,
+      }).catch(() => undefined);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushPartialOnExit();
+    };
+    window.addEventListener("pagehide", flushPartialOnExit);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushPartialOnExit);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [form]);
 
   const recallText = useCallback(
     (text: string) => {
@@ -395,12 +451,17 @@ function PublicFormContent() {
         }
       };
 
-      if (currentQ.variant === "statement") {
-        void api.recordFormEvent(form.slug, {
-          sessionId: sessionIdRef.current,
-          eventType: "partial",
-          questionId: currentQ.id,
-        });
+      const hasAnyAnswer = Object.values(nextAnswers).some(
+        (v) => String(v || "").trim().length > 0
+      );
+      if (currentQ.variant === "statement" || hasAnyAnswer) {
+        if (currentQ.variant === "statement") {
+          void api.recordFormEvent(form.slug, {
+            sessionId: sessionIdRef.current,
+            eventType: "partial",
+            questionId: currentQ.id,
+          });
+        }
         void api.savePartialResponse(
           form.slug,
           sessionIdRef.current,
