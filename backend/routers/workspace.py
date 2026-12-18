@@ -170,12 +170,39 @@ def _infer_question_from_line(raw_line: str, idx: int, explicit_type: str = "", 
     elif any(k in lower for k in ("which", "select", "choose", "preferred", "role", "department")):
         qtype = "multiple_choice"
         options = ["Option A", "Option B", "Option C"]
-    else:
+    qtype = "short_text"
+    qvar = ""
+    if explicit_type in allowed:
+        qtype = explicit_type
+    elif options:
+        qtype = "multiple_choice"
+    elif "email" in lower:
+        qtype = "email"
+    elif "phone" in lower or "mobile" in lower:
         qtype = "short_text"
+        qvar = "phone"
+    elif "website" in lower or "portfolio" in lower or "linkedin" in lower or "url" in lower:
+        qtype = "short_text"
+        qvar = "website"
+    elif any(k in lower for k in ("rate", "rating", "1 to 5", "1-5", "scale", "nps", "satisfied")):
+        qtype = "rating"
+    elif any(k in lower for k in ("yes/no", "yes or no", "do you agree", "are you", "have you", "would you like")):
+        qtype = "yes_no"
+        options = ["Yes", "No"]
+    elif any(k in lower for k in ("how many", "age", "budget", "number", "salary", "years of experience")):
+        qtype = "number"
+    elif any(k in lower for k in ("date", "birthday", "when did", "start date")):
+        qtype = "date"
+    elif any(k in lower for k in ("describe", "explain", "feedback", "comments", "why", "elaborate", "tell us about")):
+        qtype = "long_text"
+    elif any(k in lower for k in ("which", "select", "choose", "preferred", "role", "department")):
+        qtype = "multiple_choice"
+        options = ["Option A", "Option B", "Option C"]
 
     return {
         "id": f"q-{uuid.uuid4().hex[:8]}",
         "type": qtype,
+        "variant": qvar,
         "title": clean or f"Question {idx + 1}",
         "description": "",
         "required": required,
@@ -189,6 +216,106 @@ def _infer_question_from_line(raw_line: str, idx: int, explicit_type: str = "", 
         "scaleMin": 1 if qtype == "rating" else None,
         "scaleMax": 5 if qtype == "rating" else None,
     }
+
+
+_QUESTION_VERB_PREFIXES = (
+    "what", "which", "who", "whom", "whose", "when", "where", "why", "how",
+    "do ", "does ", "did ", "are ", "is ", "was ", "were ", "can ", "could ",
+    "will ", "would ", "should ", "have ", "has ", "had ", "rate ", "describe ",
+    "explain ", "tell ", "share ", "enter ", "provide ", "select ", "choose ",
+    "upload ", "list ", "specify ", "please enter", "please provide",
+    "please select", "please describe", "please share", "your ",
+)
+
+_NON_QUESTION_PATTERNS = (
+    "please answer the following",
+    "questions marked",
+    "are required",
+    "instructions:",
+    "note:",
+    "page ",
+    "thank you for",
+    "survey",
+    "questionnaire",
+    "formfield",
+)
+
+
+def _is_likely_question(line: str) -> bool:
+    s = line.strip()
+    if len(s) < 4:
+        return False
+    lower = s.lower()
+    if any(pat in lower for pat in _NON_QUESTION_PATTERNS) and not s.endswith("?"):
+        return False
+    if re.match(r"^\s*(?:Q?\d+[\.\)\:]\s*)", s):
+        return True
+    if s.endswith("?") or "*" in s or "(required)" in lower:
+        return True
+    if any(lower.startswith(p) for p in _QUESTION_VERB_PREFIXES):
+        return True
+    return False
+
+
+def _parse_document_questions(raw_text: str) -> tuple[str, list[dict]]:
+    questions: list[dict] = []
+    titles: list[str] = []
+
+    for raw_line in raw_text.splitlines():
+        s = raw_line.strip()
+        if not s or len(s) < 3 or not any(ch.isalpha() for ch in s):
+            continue
+
+        # Attach "Options: ..." / "Choices: ..." to previous question
+        opt_line = re.match(r"^(?:options|choices)\s*:\s*(.+)$", s, flags=re.IGNORECASE)
+        if opt_line and questions:
+            opts = [o.strip() for o in re.split(r"[,|;]", opt_line.group(1)) if o.strip()]
+            if opts:
+                questions[-1]["type"] = "multiple_choice"
+                questions[-1]["options"] = opts
+            continue
+
+        # Attach "Rating: ..." / "Scale: ..." to previous question
+        scale_line = re.match(r"^(?:rating|scale)\s*:\s*(.+)$", s, flags=re.IGNORECASE)
+        if scale_line and questions:
+            nums = [int(n) for n in re.findall(r"\b\d+\b", scale_line.group(1))]
+            questions[-1]["type"] = "rating"
+            questions[-1]["options"] = []
+            questions[-1]["scaleMin"] = nums[0] if len(nums) >= 1 else 1
+            questions[-1]["scaleMax"] = nums[-1] if len(nums) >= 2 else 5
+            labels = re.findall(r"\(([^)]+)\)", scale_line.group(1))
+            if len(labels) >= 1:
+                questions[-1]["leftLabel"] = labels[0].strip()
+            if len(labels) >= 2:
+                questions[-1]["rightLabel"] = labels[-1].strip()
+            continue
+
+        # Attach "Description: ..." / "Hint: ..." to previous question
+        desc_line = re.match(r"^(?:description|help|hint)\s*:\s*(.+)$", s, flags=re.IGNORECASE)
+        if desc_line and questions:
+            questions[-1]["description"] = desc_line.group(1).strip()
+            continue
+
+        if not _is_likely_question(s):
+            continue
+
+        q_obj = _infer_question_from_line(s, len(questions))
+        questions.append(q_obj)
+        titles.append(q_obj["title"])
+        if len(questions) >= 40:
+            break
+
+    # Fallback: if strict filter found nothing, keep non-empty lines as questions
+    if not questions:
+        fallback_lines = [
+            ln.strip()
+            for ln in raw_text.splitlines()
+            if len(ln.strip()) >= 4 and any(ch.isalpha() for ch in ln)
+        ][:40]
+        questions = [_infer_question_from_line(ln, idx) for idx, ln in enumerate(fallback_lines)]
+        titles = [q["title"] for q in questions]
+
+    return "\n".join(titles), questions
 
 
 def _extract_text_from_uploaded_file(filename: str, content: bytes) -> tuple[str, list[dict]]:
@@ -308,14 +435,7 @@ def _extract_text_from_uploaded_file(filename: str, content: bytes) -> tuple[str
     else:
         raw_text = content.decode("utf-8-sig", errors="replace")
 
-    lines = []
-    for line in raw_text.splitlines():
-        s = line.strip()
-        if len(s) >= 3 and any(ch.isalpha() for ch in s):
-            lines.append(s)
-    lines = lines[:40]
-    qs = [_infer_question_from_line(line, idx) for idx, line in enumerate(lines)]
-    return "\n".join(lines), qs
+    return _parse_document_questions(raw_text)
 
 
 @router.post("/api/forms/import-file")
